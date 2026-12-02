@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>코딩 테스트 디자인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>[hidden]{display:none!important}</style>
+<style>
+/* 레이아웃: 상단 바(화면 전환·진행·타이머) + 화면별 본문. 문제 풀이는 지문 | 에디터·결과 2단, 나머지는 단일 열 */
+:root{
+  --bg:#f2f4f3; --surface:#ffffff; --sunk:#e8ecea; --ink:#16201d; --mute:#5c6965; --line:#d6dddA;
+  --accent:#0b6b5c; --accent-ink:#ffffff; --accent-soft:#d9eee8;
+  --code-bg:#fafcfb; --gutter:#9aa7a2;
+  --ok:#15803d; --ok-soft:#dcf2e2; --bad:#c42525; --bad-soft:#fbe3e3; --warn:#a85d06; --warn-soft:#f8ead2; --err:#6d3fc0; --err-soft:#ece5f8; --idle:#d3dad7;
+  --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1413; --surface:#151d1b; --sunk:#111816; --ink:#e3ebe8; --mute:#93a29d; --line:#25302d;
+  --accent:#41c7ad; --accent-ink:#0e1413; --accent-soft:#16352f; --code-bg:#121a18; --gutter:#56635f;
+  --ok:#4ade80; --ok-soft:#163323; --bad:#f87171; --bad-soft:#3a1a1c; --warn:#fbbf24; --warn-soft:#382a12; --err:#c4a5ff; --err-soft:#2a2242; --idle:#2b3532; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1413; --surface:#151d1b; --sunk:#111816; --ink:#e3ebe8; --mute:#93a29d; --line:#25302d;
+  --accent:#41c7ad; --accent-ink:#0e1413; --accent-soft:#16352f; --code-bg:#121a18; --gutter:#56635f;
+  --ok:#4ade80; --ok-soft:#163323; --bad:#f87171; --bad-soft:#3a1a1c; --warn:#fbbf24; --warn-soft:#382a12; --err:#c4a5ff; --err-soft:#2a2242; --idle:#2b3532; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.6;display:flex;flex-direction:column}
+*{box-sizing:border-box}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code,pre,.mono{font-family:var(--f-mono)}
+h1{font-size:26px;letter-spacing:-.5px;margin:4px 0 6px;line-height:1.3;text-wrap:balance}
+h2{font-size:16px;margin:0 0 10px;letter-spacing:-.2px}
+h3{font-size:14px;margin:0 0 8px}
+
+.top{flex:none;background:var(--surface);border-bottom:1px solid var(--line);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:-.3px;line-height:1.25}
+.brand small{display:block;font-weight:500;color:var(--mute);font-size:11px;letter-spacing:.3px}
+.tabs{display:flex;gap:2px;background:var(--sunk);padding:3px;border-radius:8px}
+.tabs a{font-size:13px;padding:5px 12px;border-radius:6px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.tabs a.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.steps{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.step{font-size:12px;padding:3px 10px;border-radius:999px;color:var(--mute);background:var(--sunk);white-space:nowrap}
+.step.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.step.done{background:var(--accent-soft);color:var(--accent)}
+.sp{flex:1}
+.timer{font-family:var(--f-mono);font-size:15px;font-variant-numeric:tabular-nums;padding:3px 10px;border:1px solid var(--line);border-radius:6px}
+.timer.low{color:var(--bad);border-color:var(--bad)}
+
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:7px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.sm{padding:3px 10px;font-size:12px}
+.btn.lg{padding:12px 22px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+a.btn{text-decoration:none;display:inline-block}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.who b{color:var(--ink);font-weight:600}
+.login{max-width:420px;margin:6vh auto 0;display:flex;flex-direction:column;gap:16px}
+.login .panel{display:flex;flex-direction:column;gap:12px}
+.login label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.login .err{color:var(--bad);font-size:13px;min-height:1.2em}
+#adm-detail{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.page{flex:1;overflow:auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.wrap.wide{max-width:1120px}
+.eyebrow{font-size:12px;letter-spacing:.5px;color:var(--accent);font-weight:600}
+.lead{color:var(--mute);margin:0;max-width:66ch}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px;min-width:0}
+.note{font-size:12px;color:var(--mute)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px;background:var(--surface);color:inherit;text-decoration:none;min-width:0}
+.card:hover{border-color:var(--accent)}
+.card b{font-size:16px}
+.card .k{font-size:12px;color:var(--accent);font-weight:600;letter-spacing:.3px}
+ul.rules{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th,table.t td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.t th{color:var(--mute);font-weight:500;font-size:12px}
+table.t tr.click{cursor:pointer}
+table.t tr.click:hover td{background:var(--sunk)}
+table.t tr.sel td{background:var(--accent-soft)}
+.num{font-variant-numeric:tabular-nums;font-family:var(--f-mono)}
+.tw{overflow-x:auto}
+.chip{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--sunk);color:var(--mute);white-space:nowrap;display:inline-block}
+.chip.acc{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.chip.warn{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.chip.bad{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.banner{border-radius:8px;padding:10px 14px;font-size:13px;background:var(--warn-soft);color:var(--ink)}
+.banner.info{background:var(--accent-soft)}
+
+/* 문제 풀이 */
+.work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.stmt{overflow:auto;padding:22px 26px 40px;padding-left:max(26px,env(safe-area-inset-left,0px));border-right:1px solid var(--line);background:var(--surface);min-width:0}
+.stmt h1{font-size:21px;margin:6px 0 10px}
+.meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.stmt h4{font-size:13px;letter-spacing:.3px;margin:20px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.stmt p,.stmt li{max-width:68ch}
+.stmt p{margin:0 0 8px}
+.stmt ul,.stmt ol{margin:0 0 8px;padding-left:20px}
+pre.box{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:9px 12px;margin:0;font-size:12.5px;overflow:auto;white-space:pre;max-height:320px}
+.samples{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px}
+.lbl{font-size:12px;color:var(--mute);margin-bottom:3px}
+.side{display:flex;flex-direction:column;min-height:0;min-width:0}
+.edhead{display:flex;align-items:center;gap:10px;padding:7px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute);background:var(--surface);flex-wrap:wrap}
+.edhead select{padding:3px 8px;font-size:12px}
+.editor{flex:1 1 55%;min-height:220px;display:flex;background:var(--code-bg);overflow:hidden}
+.gut{flex:none;padding:12px 8px 12px 12px;text-align:right;color:var(--gutter);font-family:var(--f-mono);font-size:13px;line-height:1.6;user-select:none;overflow:hidden;white-space:pre}
+.editor textarea{flex:1;min-width:0;border:0;border-radius:0;resize:none;background:transparent;color:var(--ink);font-family:var(--f-mono);font-size:13px;line-height:1.6;padding:12px 12px 12px 4px;tab-size:4;white-space:pre;overflow:auto}
+.editor textarea:focus{outline:none}
+.explain{border-top:1px solid var(--line);background:var(--surface);padding:8px 14px;display:flex;flex-direction:column;gap:4px}
+.explain label{font-size:12px;color:var(--muted);display:flex;gap:8px}
+.explain textarea{width:100%;resize:vertical;min-height:58px;font-size:13px;line-height:1.5}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface)}
+.out{flex:1 1 45%;min-height:160px;overflow:auto;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+.empty{color:var(--mute);font-size:13px}
+.confirm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-soft);border-radius:8px;padding:10px 12px;font-size:13px}
+.v{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;letter-spacing:.3px}
+.v.AC{background:var(--ok-soft);color:var(--ok)} .v.WA{background:var(--bad-soft);color:var(--bad)}
+.v.TLE{background:var(--warn-soft);color:var(--warn)} .v.RE,.v.CE{background:var(--err-soft);color:var(--err)}
+.case{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.case .io{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.case .io>div{min-width:0}
+.case pre{margin:0;background:var(--sunk);border-radius:5px;padding:6px 8px;font-size:12px;max-height:150px;overflow:auto;white-space:pre}
+.msg{font-family:var(--f-mono);font-size:12px;color:var(--err);white-space:pre-wrap;word-break:break-word}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.big{font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.big small{font-size:13px;font-weight:500;color:var(--mute);margin-left:6px;letter-spacing:0}
+.cells{display:flex;flex-wrap:wrap;gap:3px}
+.cell{width:13px;height:13px;border-radius:3px;background:var(--idle)}
+.cell.AC{background:var(--ok)} .cell.WA{background:var(--bad)} .cell.TLE{background:var(--warn)} .cell.RE,.cell.CE{background:var(--err)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.prog{height:4px;background:var(--idle);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .15s}
+.groups{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.grp{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--surface);min-width:0}
+.grp .k{font-size:11px;color:var(--mute)}
+.grp b{font-family:var(--f-mono);font-size:14px}
+.grp .bar2{height:4px;background:var(--idle);border-radius:3px;margin-top:4px;overflow:hidden}
+.grp .bar2 i{display:block;height:100%;background:var(--ok)}
+
+/* 준비 화면 */
+.gsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gsteps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.gsteps li:last-child{border-bottom:0}
+.gsteps .ic{width:22px;height:22px;border-radius:50%;border:2px solid var(--idle);display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--mute)}
+.gsteps li.done .ic{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.gsteps li.act .ic{border-color:var(--accent);border-top-color:transparent;animation:spin 1s linear infinite}
+.gsteps li.fail .ic{background:var(--warn);border-color:var(--warn);color:var(--surface)}
+.gsteps .d{font-size:12px;color:var(--mute)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* 관리자 */
+.adm{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.score-hero{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-end}
+.score-hero .big{font-size:44px;line-height:1}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:13px}
+.kv dt{color:var(--mute)} .kv dd{margin:0;min-width:0}
+details.fold{border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--surface)}
+details.fold>summary{cursor:pointer;font-size:13px;font-weight:600}
+details.fold[open]>summary{margin-bottom:8px}
+.qhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.review p{margin:0 0 6px}
+.review b{color:var(--accent);font-weight:600;margin-right:4px}
+
+@media (max-width:900px){
+  body{height:auto;min-height:100%}
+  .work{display:flex;flex-direction:column;height:auto}
+  .stmt{border-right:0;border-bottom:1px solid var(--line);padding:20px max(16px,env(safe-area-inset-right,0px)) 26px max(16px,env(safe-area-inset-left,0px));overflow:visible}
+  .editor{flex:none;height:360px}
+  .out{flex:none;min-height:0;overflow:visible}
+  .grid3,.adm{grid-template-columns:minmax(0,1fr)}
+  .samples,.case .io{grid-template-columns:minmax(0,1fr)}
+  .groups{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}.gsteps li.act .ic{animation:none}}
+</style>
+</head>
+<body>
+<style>
+/* coding_lab 추가분: 제출 진행 게이지 · S1 기록 */
+.cells.live .cell{transition:background-color .12s}
+.sum .row .num{margin-left:auto}
+.s1steps li{padding:7px 0}
+.s1steps .d code{font-size:11px}
+.cands tr.top td{background:var(--accent-soft)}
+pre.box.wrap{white-space:pre-wrap}
+.err{color:var(--bad);font-size:13px;min-height:1.2em}
+.msg.ok{color:var(--mute)}
+</style>
+
+<header class="top">
+  <div class="brand">AI 면접 코딩 테스트<small id="brand-sub">coding_lab</small></div>
+  <nav class="steps" id="steps" aria-label="진행 단계"></nav>
+  <div class="sp"></div>
+  <div class="who" id="who"></div>
+  <div class="timer" id="timer" hidden></div>
+</header>
+<main id="main"></main>
+
+<script>
+/* ===== 디자인 미리보기 전용: 서버 없이 화면을 보기 위한 가짜 API =====
+   실제 coding_lab의 web/index.html 화면 코드는 그대로 두고, fetch만 가짜 데이터로 바꾼다.
+   데이터는 모두 예시이며 실제 문제·응시 기록이 아니다. */
+(function () {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const SIZE_N = 20;
+
+  const P1 = {id: 'demo-1', slot: 1, title: '물류 센터 최단 배송', mode: 'stdin', type: 'shortest', tier_label: '골드 4', limit_ms: 1000, origin: '문제 풀 (1번)',
+    statement: '정돌테크 물류 센터에는 N개의 거점과 M개의 단방향 도로가 있다. 각 도로는 이동 시간이 정해져 있다.\n\n1번 거점에서 출발해 N번 거점까지 가는 가장 짧은 이동 시간을 구하라. 도달할 수 없으면 -1을 출력한다.',
+    input: '첫째 줄에 N, M (2 ≤ N ≤ 20,000, 1 ≤ M ≤ 100,000)\n둘째 줄부터 M개 줄에 a b w (1 ≤ w ≤ 1,000)', output: '가장 짧은 이동 시간을 출력한다.',
+    samples: [{input: '4 5\n1 2 3\n1 3 1\n3 2 1\n2 4 2\n3 4 6', output: '4'}, {input: '3 1\n1 2 5', output: '-1'}],
+    ref_python: 'import sys, heapq\ninput = sys.stdin.readline\nN, M = map(int, input().split())\ng = [[] for _ in range(N + 1)]\nfor _ in range(M):\n    a, b, w = map(int, input().split())\n    g[a].append((b, w))\nINF = float("inf")\nd = [INF] * (N + 1); d[1] = 0\npq = [(0, 1)]\nwhile pq:\n    c, u = heapq.heappop(pq)\n    if c > d[u]: continue\n    for v, w in g[u]:\n        if c + w < d[v]:\n            d[v] = c + w; heapq.heappush(pq, (d[v], v))\nprint(d[N] if d[N] < INF else -1)\n',
+    ref_java: 'import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    // (예시) Java 정답 코드\n}\n'};
+  const P2 = {id: 'demo-2', slot: 2, title: '회의실 예약 겹침', mode: 'func', type: 'sort', tier_label: '골드 4', limit_ms: 2000, origin: '문제 풀 (2번)',
+    statement: '회의 예약 목록 times가 [시작, 끝] 쌍으로 주어진다. 동시에 진행되는 회의 수의 최댓값을 return 하도록 solution 함수를 완성하라. 끝나는 시각과 같은 시각에 시작하는 회의는 겹치지 않는다.',
+    constraints: ['times의 길이는 1 이상 200,000 이하', '0 ≤ 시작 < 끝 ≤ 10^9'], params: ['times'], java_sig: 'public int solution(int[][] times)',
+    samples: [{args: [[[1, 4], [2, 5], [4, 6]]], output: '2'}, {args: [[[0, 10]]], output: '1'}],
+    explanation: '첫 번째 예에서 [1,4]와 [2,5]가 2~4 구간에서 겹치므로 2를 return 합니다.',
+    ref_python: 'def solution(times):\n    ev = []\n    for s, e in times:\n        ev.append((s, 1)); ev.append((e, -1))\n    ev.sort(key=lambda x: (x[0], x[1]))\n    cur = best = 0\n    for _, d in ev:\n        cur += d; best = max(best, cur)\n    return best\n'};
+  const P3 = {id: 'demo-3', slot: 3, title: '배차 요청 우선 처리', mode: 'stdin', type: 'heap', tier_label: '골드 4', limit_ms: 1000, origin: 'AI 출제 (S1.generate)',
+    statement: '배차 서버에 요청이 시간 순서로 들어온다. 각 요청은 도착 시각 t와 처리 시간 p를 가진다. 서버는 한 번에 하나만 처리하며, 대기 중인 요청 중 처리 시간이 가장 짧은 것을 먼저 고른다 (같으면 먼저 도착한 것).\n\n모든 요청의 대기 시간 합을 구하라.',
+    input: '첫째 줄에 N (1 ≤ N ≤ 100,000)\n다음 N개 줄에 t p', output: '대기 시간의 합을 출력한다.',
+    samples: [{input: '3\n0 3\n1 9\n2 6', output: '7'}]};
+  const PROBS = {'1': P1, '2': P2, '3': P3};
+
+  const grade = pat => {         // pat: 그룹별 통과 수 [g1..g5]
+    let v = '';
+    pat.forEach((p, gi) => { for (let k = 0; k < SIZE_N; k++) v += k < p ? 'A' : (gi === 4 && k === SIZE_N - 1 ? 'T' : 'W'); });
+    const cnt = {AC: 0, WA: 0, TLE: 0, RE: 0, CE: 0};
+    for (const c of v) cnt[{A: 'AC', W: 'WA', T: 'TLE'}[c]]++;
+    const pass = cnt.AC;
+    return {pass, total: 100, partial: pass, groups: pat.map(p => ({p, n: SIZE_N})), verdicts: v, cnt};
+  };
+  const PAT = {'1': [20, 20, 20, 20, 20], '2': [20, 20, 18, 14, 9], '3': [20, 20, 20, 17, 12]};
+
+  const STEPS = ['S1.grade', 'S1.review_12', 'S1.hyde', 'S1.retrieve', 'S1.generate', 'S1.cross_verify'];
+  const DETAIL = {'S1.grade': '평균 80.5 → L3 골드 4', 'S1.review_12': 'Claude · 1·2번 리뷰 + 구조화 요약', 'S1.hyde': 'D2 (제품을 고르지 않는 HyDE)', 'S1.retrieve': '직무 BE · Top 3: UNT-A21, JDC-BE-05, UNT-A07',
+    'S1.critic': '생략 (겹친 유형 heap)', 'S1.generate': '우선순위 큐 · 1회', 'S1.cross_verify': '케이스 100개 · 정답 2개 일치', 'S1.finalize': '3번 리뷰 · 환산 점수'};
+
+  const NEW = () => ({sid: 'demo', name: '김정돌', no: '2026-0101', job: 'BE', status: 'solving', slot: 1, time_left: 5400, java: true, subs: 0, last: null, saved: {}, prepTick: 0, minutes: 54, time_up: false});
+  let X = NEW();
+  window.__DEMO = {
+    reset: () => { X = NEW(); },
+    go: (status, slot) => {
+      X = NEW(); X.status = status; X.slot = slot || 1;
+      if (status === 'preparing') X.prepTick = 2;
+      if (status === 'done' || status === 'finalizing') X.slot = 3;
+      if (slot === 2) X.time_left = 3100;
+      if (slot === 3) X.time_left = 520;
+    },
+  };
+
+  function examView() {
+    const v = {sid: X.sid, name: X.name, no: X.no, job: X.job, status: X.status, slot: X.slot, time_left: X.time_left, java: X.java, subs: X.subs, last: X.last, saved: X.saved, minutes: X.minutes, time_up: X.time_up};
+    if (X.status === 'solving') v.problem = PROBS[String(X.slot)];
+    if (X.status === 'preparing') {
+      v.steps = STEPS.map((n, i) => ({name: n, status: i < X.prepTick ? 'done' : i === X.prepTick ? 'act' : 'wait'}));
+      X.prepTick++;
+      if (X.prepTick > STEPS.length + 1) { X.status = 'solving'; X.slot = 3; X.last = null; X.subs = 0; }
+    }
+    if (X.status === 'done' || X.status === 'finalizing') {
+      v.summary = ['1', '2', '3'].map(k => { const g = grade(PAT[k]); return {slot: +k, title: PROBS[k].title, lang: k === '2' ? 'java' : 'python', subs: [2, 4, 3][+k - 1], pass: g.pass, total: 100, groups: g.groups}; });
+    }
+    return v;
+  }
+
+  function admAttempt() {
+    const res = {};
+    ['1', '2', '3'].forEach(k => { res[k] = Object.assign(grade(PAT[k]), {lang: k === '2' ? 'java' : 'python', code: k === '2' ? 'class Solution {\n    public int solution(int[][] times) {\n        // (예시) 지원자 코드\n        return 0;\n    }\n}' : PROBS['1'].ref_python, note: k === '1' ? '다익스트라로 1번에서 N번까지 최단 거리를 구했습니다. O((N+M) log N).' : ''}); });
+    const steps = {};
+    [...STEPS.slice(0, 4), 'S1.critic', ...STEPS.slice(4), 'S1.finalize'].forEach(n => steps[n] = {status: 'done', detail: DETAIL[n]});
+    const cand = [
+      ['UNT-A21', 'UNT-A21 배차 큐 우선순위 처리', 'unit', ['heap'], 1, 2, 0.0325],
+      ['JDC-BE-05', 'JDC-BE-05 대용량 요청 처리와 큐', 'jd', ['heap', 'sort'], 3, 1, 0.0323],
+      ['UNT-A07', 'UNT-A07 예약 구간 겹침 계산', 'unit', ['sort'], 2, 4, 0.0320],
+      ['UNT-A33', 'UNT-A33 거점 간 최단 이동 시간', 'unit', ['shortest'], 5, 3, 0.0312],
+      ['JDC-BE-02', 'JDC-BE-02 API 응답 시간 관리', 'jd', [], 4, 7, 0.0305],
+    ].map(([id, title, kind, types, d, b, rrf]) => ({id, title, kind, types, dense_rank: d, bm25_rank: b, rrf}));
+    return {
+      attempt: {name: '김정돌', no: '2026-0101', job: 'BE', status: 'done'},
+      problems: PROBS, subs: {'1': 2, '2': 4, '3': 3}, res,
+      s1: {tier_label: '골드 4', q3_source: 'llm', level: 'L3', base_level: 'L3', avg: 80.5, ready: true, q3_type: 'heap', type_reason: '틀린 2번(정렬)과 Top 3 유형이 겹침 → 우선순위 큐', gen_attempts: 1, fallback_flags: [],
+        review: {
+          q1: {readability: '변수 이름이 짧지만 흐름이 분명합니다.', complexity: 'O((N+M) log N), 제한 안에 충분합니다.', edge: '도달 불가(-1)를 처리했습니다.', idiom: 'heapq 사용이 자연스럽습니다.', explain: '설명과 코드가 일치합니다.', skill: {level: '중상', reason: '표준 다익스트라를 정확히 구현'}},
+          q2: {readability: '이벤트 정렬 의도가 드러납니다.', complexity: 'O(N log N)', edge: '같은 시각의 끝·시작 순서를 반대로 정렬해 큰 그룹에서 틀렸습니다.', idiom: 'Comparator 람다 사용', explain: '설명 없음'},
+          summary: {algorithms: ['다익스트라', '정렬 + 스위핑'], failed_groups: '2번 그룹 3~5 (같은 시각 경계)', weakness_tags: ['경계 조건', '정렬 기준'], strengths: ['우선순위 큐 활용이 정확함']}},
+        steps,
+        retrieval: {candidates: cand, nrrf: 0.98, ms: 412, flags: [], query: {need: ['sort'], dense: '(예시) 같은 시각에 끝나는 일과 시작하는 일을 어떤 순서로 처리할지 정해야 하는 스위핑 문제. 정렬 기준과 경계 조건 …', bm25: '경계 조건 정렬 기준 스위핑 정렬 sort'}},
+        hyde: '(예시) 요청이 시간 순서로 들어오고, 대기열에서 기준에 맞는 것을 먼저 꺼내 처리하는 단위 코드 설명서 …',
+        llm_calls: [{step: 'S1.review_12', provider: 'claude', model: 'claude-sonnet', ms: 8120, errors: []}, {step: 'S1.hyde', provider: 'claude', model: 'claude-haiku', ms: 1930, errors: []}, {step: 'S1.generate', provider: 'claude', model: 'claude-sonnet', ms: 21450, errors: []}, {step: 'S1.finalize', provider: 'claude', model: 'claude-sonnet', ms: 6400, errors: []}]},
+      final: {q3score: 30 + 40 * 0.89, level: 'L3', band: 'B', review_q3: {q3: {readability: '함수 분리가 잘 되어 있습니다.', complexity: 'O(N log N)', edge: '도착 시각이 같은 요청의 순서를 놓쳤습니다.', idiom: 'heapq 튜플 비교 활용', explain: '설명 없음'}},
+        weakness_summary: {tags: ['경계 조건', '정렬 기준'], level: 'L3', note: '(예시) 화상 면접 질문 생성에 넘기는 요약'}},
+    };
+  }
+
+  const json = (d, status) => new Response(JSON.stringify(d), {status: status || 200, headers: {'Content-Type': 'application/json'}});
+  function stream(final) {
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({async start(c) {
+      c.enqueue(enc.encode(JSON.stringify({t: 'start', n: 100}) + '\n'));
+      for (let i = 0; i < 100; i++) { await wait(14); c.enqueue(enc.encode(JSON.stringify({t: 'c', i, v: {A: 'AC', W: 'WA', T: 'TLE'}[final.verdicts[i]]}) + '\n')); }
+      c.enqueue(enc.encode(JSON.stringify(Object.assign({t: 'done'}, final)) + '\n')); c.close();
+    }}), {status: 200});
+  }
+  const runCases = P => ({cases: P.samples.map((s, i) => ({v: i === 0 ? 'AC' : 'WA', input: P.mode === 'stdin' ? s.input : s.args, expected: s.output, out: i === 0 ? s.output : '0', ms: 31 + i * 4}))});
+
+  window.fetch = async (path, opt) => {
+    await wait(120);
+    const body = opt && opt.body ? JSON.parse(opt.body) : {};
+    const u = new URL(path, location.href), p = u.pathname;
+    if (p === '/api/candidate') return json({no: u.searchParams.get('no') || '2026-0101', name: u.searchParams.get('name') || '김정돌', job: 'BE', minutes: 90, java: true});
+    if (p === '/api/login') { X = NEW(); return json({sid: 'demo'}); }
+    if (p === '/api/exam/demo') return json(examView());
+    if (p === '/api/exam/demo/save') { X.saved = body; return json({ok: true}); }
+    if (p === '/api/exam/demo/run') return json(runCases(PROBS[String(X.slot)]));
+    if (p === '/api/exam/demo/submit_stream') { X.subs++; const g = grade(PAT[String(X.slot)]); X.last = g; return stream(g); }
+    if (p === '/api/exam/demo/next') { if (X.slot === 1) { X.slot = 2; X.last = null; X.subs = 0; } else if (X.slot === 2) { X.status = 'preparing'; X.prepTick = 0; } else X.status = 'done'; return json({ok: true}); }
+    if (p.startsWith('/api/exam/')) return json({detail: '응시 기록이 없습니다'}, 404);
+    if (p === '/api/admin/login') return json({token: 'demo'});
+    if (p === '/api/health') return json({llm: {claude: true, claude_models: {default: 'claude-sonnet', fast: 'claude-haiku'}, ollama: {ok: true, has_model: true}, ollama_model: 'qwen2.5:7b'}, java: 'OpenJDK 17.0.12',
+      search_warm: {done: true}, search: {files: [{file: '14_단위코드설명서.md', chunks: 53}, {file: '13_JD요구역량체크리스트.md', chunks: 130}], chunker: 'rag_lab.chunking.refined', errors: []}});
+    if (p === '/api/admin/attempts') return json([
+      {sid: 'demo', name: '김정돌', no: '2026-0101', job: 'BE', created: Date.now() / 1000 - 3600, status: 'done', q3score: 65.6, tier: '골드 4', boost: false, source: 'llm', pass: [100, 81, 89]},
+      {sid: 'demo2', name: '이하늘', no: '2026-0102', job: 'AI', created: Date.now() / 1000 - 7200, status: 'done', q3score: 72.0, tier: '골드 3', boost: true, source: 'llm', pass: [100, 95, 68]},
+      {sid: 'demo3', name: '박서준', no: '2026-0104', job: 'EMB', created: Date.now() / 1000 - 9000, status: 'done', q3score: 22.4, tier: '실버 1', boost: false, source: 'fallback', pass: [40, 35, 56]}]);
+    if (/^\/api\/admin\/attempt\/demo\d?$/.test(p)) return json(admAttempt());   // 예시 응시자 3명 모두 같은 상세를 보여 줌
+    if (p === '/api/admin/problems') return json([
+      {id: 'demo-1', slot: 1, title: P1.title, origin: '문제 풀 (1번)', tier_label: '골드 4', type: 'shortest', wrongs: 3},
+      {id: 'demo-2', slot: 2, title: P2.title, origin: '문제 풀 (2번)', tier_label: '골드 4', type: 'sort', wrongs: 2},
+      {id: 'demo-3', slot: 3, title: P3.title, origin: '같은 등급 대체 문제', tier_label: '골드 4', type: 'heap', wrongs: 2}]);
+    const m = p.match(/^\/api\/admin\/problem\/(.+)$/);
+    if (m) return json(Object.values(PROBS).find(x => x.id === decodeURIComponent(m[1])) || P1);
+    const pr = p.match(/^\/api\/admin\/practice\/(.+)\/(run|submit_stream)$/);
+    if (pr) {
+      const P = Object.values(PROBS).find(x => x.id === decodeURIComponent(pr[1])) || P1;
+      if (pr[2] === 'run') return json(runCases(P));
+      const g = grade(PAT[String(P.slot)]);
+      g.bad = [{k: 57, size: 3, v: 'WA', input: P.mode === 'stdin' ? '5 4\n1 2 3\n…' : [[[1, 3], [3, 5]]], expected: '1', out: '2'}];
+      return stream(g);
+    }
+    return json({detail: '미리보기에 없는 요청: ' + p}, 404);
+  };
+})();
+
+</script>
+<script>
+/* coding_lab 화면 (11-06): 옛 coding-test 디자인 + 서버 채점 API + 제출 진행 게이지(케이스마다 칸이 채워짐)
+   지원자: #  ·  관리자: #admin  ·  채점·검색·LLM은 모두 서버(app/main.py)에서 한다 */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const paras = t => String(t || '').split(/\n\s*\n/).map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+const clip = (s, n = 400) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) + '\n… (' + (s.length - n) + '자 생략)' : s; };
+const fmt1 = x => x == null || x === '' ? '-' : (Math.round(x * 10) / 10).toString();
+const store = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }};
+const VN = {AC: '맞음', WA: '틀림', TLE: '시간 초과', RE: '런타임 에러', CE: '컴파일 에러'};
+const VL = {A: 'AC', W: 'WA', T: 'TLE', R: 'RE', C: 'CE'};
+const SIZE = ['최소·경계', '작음', '중간', '큼', '최대'];
+const NOTE_MAX = 1500;
+const TYPE_NAMES = {impl: '구현', bfsdfs: 'DFS / BFS', brute: '완전탐색', greedy: '그리디', dp: '동적 계획법', bsearch: '이진 탐색', twoptr: '투 포인터', heap: '우선순위 큐', hash: '해시', shortest: '최단 경로', unionfind: 'Union Find', sort: '정렬', backtrack: '백트래킹', prefix: '누적 합', topo: '위상 정렬', tree: '트리', bitmask: '비트마스킹', string: '문자열', array: '배열'};
+const STEP_NAMES = {'S1.grade': ['1·2번 결과로 등급 계산', '부분 점수 평균과 경계 상향 규칙'], 'S1.review_12': ['코드 리뷰', '1·2번 코드와 채점 결과를 읽습니다'], 'S1.hyde': ['가상 설명서 작성 (HyDE)', '검색에만 씁니다'],
+  'S1.retrieve': ['검색', '직무 필터 → 벡터 ∥ BM25 → RRF'], 'S1.critic': ['코드 검사 전문가 재검토', '틀린 문제 유형과 검색 결과 유형이 겹치지 않을 때만'], 'S1.generate': ['3번 출제', ''], 'S1.cross_verify': ['테스트 케이스 교차 검증', '케이스 100개, 실패하면 1회 다시 출제'], 'S1.finalize': ['마무리', '3번 리뷰·환산 점수']};
+const PREP_ORDER = ['S1.grade', 'S1.review_12', 'S1.hyde', 'S1.retrieve', 'S1.critic', 'S1.generate', 'S1.cross_verify'];
+
+async function api(path, body, method) {
+  const opt = {method: method || (body ? 'POST' : 'GET'), headers: {'Content-Type': 'application/json'}};
+  if (ADM.token) opt.headers['X-Admin'] = ADM.token;
+  if (body) opt.body = JSON.stringify(body);
+  const r = await fetch(path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
+  return d;
+}
+// 제출 진행 게이지: 서버가 케이스마다 한 줄(NDJSON)씩 보낸다
+async function streamPost(path, body, onMsg) {
+  const headers = {'Content-Type': 'application/json'};
+  if (ADM.token) headers['X-Admin'] = ADM.token;
+  const r = await fetch(path, {method: 'POST', headers, body: JSON.stringify(body)});
+  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.detail || ('HTTP ' + r.status)); }
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '', last = null;
+  for (;;) {
+    const {value, done} = await rd.read();
+    if (value) buf += dec.decode(value, {stream: true});
+    let k;
+    while ((k = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+      if (!line) continue;
+      const m = JSON.parse(line); onMsg(m); last = m;
+    }
+    if (done) break;
+  }
+  if (!last || last.t === 'error') throw new Error(last ? last.detail : '채점 서버 연결이 끊겼습니다');
+  return last;
+}
+
+function renderSteps(active) {
+  const el = $('steps');
+  if (active == null || active < 0) { el.innerHTML = ''; return; }
+  el.innerHTML = ['안내', '1번', '2번', '3번', '결과'].map((t, i) => '<span class="step ' + (i === active ? 'on' : i < active ? 'done' : '') + '">' + t + '</span>').join('');
+}
+function setWho(role, name, onOut) {
+  const el = $('who');
+  if (!role) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span>' + esc(role) + ' · <b>' + esc(name) + '</b></span>' + (onOut ? '<button class="btn sm" id="btn-out">로그아웃</button>' : '');
+  if (onOut) $('btn-out').onclick = onOut;
+}
+function loginShell(eyebrow, title, lead, body) {
+  renderSteps(-1); $('timer').hidden = true;
+  $('main').innerHTML = '<section class="page"><div class="login"><div><div class="eyebrow">' + eyebrow + '</div><h1>' + title + '</h1><p class="lead">' + lead + '</p></div>' + body + '</div></section>';
+}
+function groupsHTML(groups) {
+  return '<div class="groups">' + (groups || []).map((g, i) => '<div class="grp"><div class="k">그룹 ' + (i + 1) + ' · ' + SIZE[i] + '</div><b>' + g.p + '/' + g.n + '</b><div class="bar2"><i style="width:' + (g.n ? 100 * g.p / g.n : 0) + '%"></i></div></div>').join('') + '</div>';
+}
+function cellsHTML(verdicts) {
+  return '<div class="cells">' + String(verdicts || '').split('').map((c, i) => '<span class="cell ' + (VL[c] || '') + '" title="#' + (i + 1) + ' ' + (VN[VL[c]] || '') + '"></span>').join('') + '</div>';
+}
+function legendHTML(cnt) { return '<div class="legend">' + Object.keys(cnt || {}).filter(k => cnt[k]).map(k => '<span><i class="cell ' + k + '"></i>' + VN[k] + ' ' + cnt[k] + '</span>').join('') + '</div>'; }
+function statementHTML(P, opts = {}) {
+  const tags = opts.showTier ? '<span class="chip acc">' + esc(P.tier_label || '') + '</span><span class="chip">' + esc(TYPE_NAMES[P.type] || P.type || '') + '</span>' : '';
+  let body;
+  if (P.mode === 'stdin') body = '<h4>문제</h4>' + paras(P.statement) + '<h4>입력</h4>' + paras(P.input) + '<h4>출력</h4>' + paras(P.output);
+  else body = '<h4>문제 설명</h4>' + paras(P.statement) + '<h4>제한사항</h4><ul>' + (P.constraints || []).map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>';
+  let samples;
+  if (P.mode === 'stdin') samples = (P.samples || []).map((s, i) => '<div class="samples"><div><div class="lbl">예제 입력 ' + (i + 1) + '</div><pre class="box">' + esc(s.input) + '</pre></div><div><div class="lbl">예제 출력 ' + (i + 1) + '</div><pre class="box">' + esc(s.output) + '</pre></div></div>').join('');
+  else samples = '<div class="tw"><table class="t"><thead><tr>' + (P.params || []).map(p => '<th>' + esc(p) + '</th>').join('') + '<th>return</th></tr></thead><tbody>' + (P.samples || []).map(s => '<tr>' + s.args.map(a => '<td class="num">' + esc(JSON.stringify(a)) + '</td>').join('') + '<td class="num">' + esc(s.output) + '</td></tr>').join('') + '</tbody></table></div>';
+  return '<div class="meta">' + tags + '<span class="chip">' + (P.mode === 'stdin' ? '표준 입출력' : 'solution 함수') + '</span><span class="chip">케이스당 ' + (P.limit_ms / 1000) + '초</span></div>'
+    + body + '<h4>' + (P.mode === 'stdin' ? '예제' : '입출력 예') + '</h4>' + samples + (P.explanation ? '<h4>입출력 예 설명</h4>' + paras(P.explanation) : '');
+}
+const STDIN_TPL = 'import sys\ninput = sys.stdin.readline\n\n# 입력은 input() 또는 sys.stdin 으로 읽고, 답은 print 로 출력하세요.\n\n';
+function template(P, lang) {
+  if (lang === 'java') return P.mode === 'func' ? 'class Solution {\n    ' + (P.java_sig || 'public int solution()') + ' {\n        return 0;\n    }\n}\n'
+    : 'import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n\n    }\n}\n';
+  return P.mode === 'func' ? 'def solution(' + (P.params || []).join(', ') + '):\n    answer = 0\n    return answer\n' : STDIN_TPL;
+}
+
+/* ================= 문제 풀이 작업 공간 (지원자 응시 · 관리자 미리 풀기 공통) ================= */
+class Workspace {
+  // o: {P, code, note, lang, label, subs, java, showTier, practice, extraTop, runPath, submitPath, onSaved(body), onSubmitted(r), nextLabel, onNext, last}
+  constructor(el, o) { this.el = el; this.o = o; this.busy = false; this.render(); }
+  render() {
+    const o = this.o, P = o.P;
+    this.el.innerHTML = '<div class="work"><article class="stmt">' + (o.extraTop || '') + '<div class="eyebrow">' + esc(o.label) + '</div><h1>' + esc(P.title) + '</h1>' + statementHTML(P, o) + '</article>'
+      + '<div class="side"><div class="edhead"><select id="ws-lang" aria-label="언어"><option value="python">Python 3</option><option value="java"' + (o.java ? '' : ' disabled') + '>Java 17' + (o.java ? '' : ' (JDK 없음)') + '</option></select><span>' + (P.mode === 'stdin' ? '입력: input() · sys.stdin / 출력: print' : '반환값 채점 · solution(' + esc((P.params || []).join(', ')) + ')') + '</span><span class="note">서버 채점</span><span class="sp"></span><button class="btn sm" id="ws-reset">코드 초기화</button></div>'
+      + '<div class="editor"><div class="gut" id="ws-gut">1</div><textarea id="ws-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="코드 입력"></textarea></div>'
+      + '<div class="explain"><label for="ws-note"><span>코드 설명 (선택) · 접근 방법, 시간 복잡도, 신경 쓴 경계값 등을 적어 주세요. 면접관이 코드와 함께 봅니다.</span><span class="sp"></span><span class="num" id="ws-ncount"></span></label><textarea id="ws-note" rows="3" maxlength="' + NOTE_MAX + '" placeholder="예: 다익스트라를 두 번 돌려 경유 지점을 거치는 최단 거리를 구했습니다. O((N+E) log N)"></textarea></div>'
+      + '<div class="bar"><button class="btn" id="ws-sample">예제 실행</button><button class="btn pri" id="ws-submit">제출</button><span class="note" id="ws-subs"></span><span class="note">Ctrl+Enter 예제 실행</span><span class="sp"></span>' + (o.onNext ? '<button class="btn" id="ws-next">' + esc(o.nextLabel || '다음 문제 →') + '</button>' : '') + '</div>'
+      + '<div class="out" id="ws-out">' + (o.last ? this.resultHTML(o.last) : '<div class="empty">예제 실행 또는 제출 결과가 여기에 표시됩니다.</div>') + '</div></div></div>';
+    const code = $('ws-code'), lang = $('ws-lang'), note = $('ws-note');
+    lang.value = (o.lang === 'java' && o.java) ? 'java' : 'python';
+    code.value = o.code != null && o.code !== '' ? o.code : template(P, lang.value);
+    note.value = o.note || '';
+    const ncount = () => { $('ws-ncount').textContent = note.value.length + ' / ' + NOTE_MAX; };
+    ncount(); this.updGut();
+    note.addEventListener('input', () => { ncount(); this.changed(); });
+    code.addEventListener('input', () => { this.updGut(); this.changed(); });
+    code.addEventListener('scroll', () => { $('ws-gut').scrollTop = code.scrollTop; });
+    code.addEventListener('keydown', e => {
+      const t = e.target;
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); this.runSample(); }
+      else if (e.key === 'Tab') { e.preventDefault(); t.setRangeText('    ', t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input')); }
+      else if (e.key === 'Enter' && !e.isComposing) { const s = t.selectionStart; const line = t.value.slice(0, s).split('\n').pop(); let ind = (line.match(/^\s*/) || [''])[0]; if (/[:{[(]\s*$/.test(line)) ind += '    '; e.preventDefault(); t.setRangeText('\n' + ind, s, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input')); }
+    });
+    lang.onchange = () => {
+      const v = code.value;
+      if (v === template(P, 'python') || v === template(P, 'java') || !v.trim()) code.value = template(P, lang.value);
+      this.updGut(); this.changed();
+    };
+    $('ws-reset').onclick = () => { code.value = template(P, lang.value); this.updGut(); this.changed(); };
+    $('ws-sample').onclick = () => this.runSample();
+    $('ws-submit').onclick = () => this.submit();
+    if (o.onNext) $('ws-next').onclick = () => o.onNext(this);
+    this.setSubs(o.subs || 0);
+  }
+  body() { return {lang: $('ws-lang').value, code: $('ws-code').value, note: $('ws-note').value.slice(0, NOTE_MAX)}; }
+  changed() { clearTimeout(this.saveT); if (this.o.onSaved) this.saveT = setTimeout(() => { if ($('ws-code')) this.o.onSaved(this.body()); }, 1200); }
+  flush() { clearTimeout(this.saveT); return this.o.onSaved ? this.o.onSaved(this.body()) : Promise.resolve(); }
+  updGut() { const n = $('ws-code').value.split('\n').length; let s = ''; for (let i = 1; i <= n; i++) s += i + '\n'; $('ws-gut').textContent = s; $('ws-gut').scrollTop = $('ws-code').scrollTop; }
+  setSubs(n) { this.subs = n; $('ws-subs').textContent = n ? '제출 ' + n + '회' : ''; }
+  setBusy(b) { this.busy = b; ['ws-sample', 'ws-submit', 'ws-reset', 'ws-next'].forEach(id => { if ($(id)) $(id).disabled = b; }); if ($('ws-code')) $('ws-code').readOnly = b; }
+  async runSample() {
+    if (this.busy) return; const P = this.o.P; this.setBusy(true);
+    $('ws-out').innerHTML = '<div class="empty">서버에서 예제를 실행하는 중…</div>';
+    try {
+      const r = await api(this.o.runPath, this.body());
+      const ok = r.cases.filter(c => c.v === 'AC').length;
+      $('ws-out').innerHTML = '<div class="sum"><div class="row"><b>예제 실행</b><span class="note">' + ok + ' / ' + r.cases.length + ' 통과 · 채점에는 반영되지 않습니다</span></div></div>' + r.cases.map((c, i) => this.caseCard(c, '예제 ' + (i + 1))).join('');
+    } catch (e) { $('ws-out').innerHTML = '<div class="case"><div class="msg">' + esc(e.message) + '</div></div>'; }
+    this.setBusy(false);
+  }
+  caseCard(c, label) {
+    const P = this.o.P;
+    const inText = typeof c.input === 'string' ? c.input : (P.params || []).map((p, i) => p + ' = ' + JSON.stringify(c.input[i])).join('\n');
+    return '<div class="case"><div class="row"><b style="font-size:13px">' + esc(label) + '</b><span class="v ' + c.v + '">' + VN[c.v] + '</span>' + (c.ms != null ? '<span class="note num">' + Math.round(c.ms) + ' ms</span>' : '') + '</div>'
+      + '<div class="io"><div><div class="lbl">입력</div><pre>' + esc(clip(inText)) + '</pre></div><div><div class="lbl">기대 출력</div><pre>' + esc(clip(c.expected)) + '</pre></div><div><div class="lbl">내 출력</div><pre>' + esc(clip(c.out || '')) + '</pre></div></div>'
+      + (c.err ? '<div class="msg">' + esc(clip(c.err, 800)) + '</div>' : '') + '</div>';
+  }
+  async submit() {
+    if (this.busy) return; this.setBusy(true);
+    await this.flush();
+    const lang = $('ws-lang').value;
+    $('ws-out').innerHTML = '<div class="sum"><div class="row"><b>채점 중</b><span class="note">' + (lang === 'java' ? 'Java 컴파일 후 ' : '') + '서버에서 테스트 케이스를 실행합니다</span><span class="note num" id="ws-pc">준비 중</span></div><div class="prog"><i id="ws-pb"></i></div><div class="cells live" id="ws-cg"></div><div class="legend" id="ws-lg"></div></div>';
+    let n = 0, total = 0;
+    const cnt = {AC: 0, WA: 0, TLE: 0, RE: 0, CE: 0};
+    const onMsg = m => {
+      if (!$('ws-cg')) return;
+      if (m.t === 'start') { total = m.n; $('ws-cg').innerHTML = '<span class="cell"></span>'.repeat(total); $('ws-pc').textContent = '0 / ' + total; }
+      else if (m.t === 'c') {
+        const c = $('ws-cg').children[m.i]; if (c) { c.className = 'cell ' + m.v; c.title = '#' + (m.i + 1) + ' ' + VN[m.v]; }
+        n++; cnt[m.v]++;
+        $('ws-pc').textContent = n + ' / ' + total; $('ws-pb').style.width = (total ? n / total * 100 : 0) + '%';
+        $('ws-lg').innerHTML = Object.keys(cnt).filter(k => cnt[k]).map(k => '<span><i class="cell ' + k + '"></i>' + VN[k] + ' ' + cnt[k] + '</span>').join('');
+      }
+    };
+    try {
+      const r = await streamPost(this.o.submitPath, this.body(), onMsg);
+      this.setSubs(this.subs + 1);
+      this.o.onSubmitted && this.o.onSubmitted(r);
+      if ($('ws-out')) $('ws-out').innerHTML = this.resultHTML(r);
+    } catch (e) { if ($('ws-out')) $('ws-out').innerHTML = '<div class="case"><div class="msg">' + esc(e.message) + '</div></div>'; }
+    this.setBusy(false);
+  }
+  resultHTML(g) {
+    // 지원자에게는 통과 수, 그룹별 통과, 케이스별 판정 색만 보여 준다. 비공개 케이스의 입력·기대 출력은 숨김 (CT-34). 관리자 미리 풀기에서는 틀린 케이스를 보여 준다
+    let h = '<div class="sum"><div class="row"><b>제출 결과</b><span class="note">' + (this.o.practice ? '관리자 미리 풀기 · 기록되지 않음' : '마지막 제출이 반영됩니다') + '</span></div>'
+      + '<div class="big">' + g.pass + ' / ' + g.total + '<small>테스트 케이스 통과</small></div>'
+      + groupsHTML(g.groups) + (g.verdicts ? cellsHTML(g.verdicts) + legendHTML(g.cnt) : '')
+      + (g.error ? '<div class="case"><div class="lbl">' + ((g.cnt || {}).CE ? '컴파일 에러' : '첫 번째 오류 메시지') + '</div><div class="msg">' + esc(g.error) + '</div></div>' : '') + '</div>';
+    if (this.o.practice && g.bad) h += '<div class="note">부분 점수 ' + fmt1(g.partial) + ' / 100. 틀린 케이스 최대 3개를 보여 줍니다.</div>' + g.bad.map(b => this.caseCard(b, '케이스 #' + (b.k + 1) + ' · 그룹 ' + b.size)).join('');
+    return h;
+  }
+}
+
+/* ================= 지원자 ================= */
+let SID = null, EXAM = null, CAND = null, poll = null, WS = null, confirmBusy = false;
+function renderLogin(err) {
+  setWho(null);
+  loginShell('면접자 로그인', 'AI 면접 코딩 테스트', '안내받은 수험번호와 이름을 입력하세요. 지원 직무는 수험번호로 조회합니다 (data/candidates.csv).',
+    '<form class="panel" id="cand-form"><label>수험번호<input id="in-no" required autocomplete="off" placeholder="예: 2026-0101" value="' + esc(store.get('cl-no') || '') + '"></label><label>이름<input id="in-name" autocomplete="off" placeholder="예: 김정돌"></label>'
+    + '<button class="btn pri" type="submit" id="btn-login">다음</button><div class="err" id="login-err">' + esc(err || '') + '</div><div class="note">관리자 화면은 주소 끝에 #admin</div></form>');
+  $('cand-form').onsubmit = async e => {
+    e.preventDefault();
+    const no = $('in-no').value.trim(), name = $('in-name').value.trim();
+    if (!no) { $('login-err').textContent = '수험번호를 입력하세요.'; return; }
+    $('btn-login').disabled = true;
+    try { CAND = await api('/api/candidate?no=' + encodeURIComponent(no) + '&name=' + encodeURIComponent(name)); store.set('cl-no', no); renderIntro(); }
+    catch (x) { $('login-err').textContent = x.message; $('btn-login').disabled = false; }
+  };
+}
+function renderIntro() {
+  renderSteps(0); $('timer').hidden = true;
+  setWho('면접자', CAND.name + ' (' + CAND.no + ')', () => { CAND = null; renderLogin(); });
+  $('main').innerHTML = '<section class="page"><div class="wrap">'
+    + '<div><div class="eyebrow">응시 안내 · ' + esc(CAND.name) + ' · ' + esc(CAND.job) + ' 직무</div><h1>코딩 테스트를 시작하기 전에 확인하세요</h1>'
+    + '<p class="lead">총 3문항, 제한 시간 ' + CAND.minutes + '분입니다. 1번은 알고리즘, 2번은 응용 문제이고, 3번은 1·2번 결과와 정돌테크 문서를 바탕으로 즉석에서 만들어집니다. 문제는 응시할 때마다 새로 정해지고, 다음 문제로 넘어가면 이전 문제로 돌아갈 수 없습니다.</p></div>'
+    + '<div class="panel"><div class="grid3"><div><div class="note">1번 · 알고리즘</div><b>문제 풀에서 무작위</b></div><div><div class="note">2번 · 응용</div><b>1번과 다른 유형</b></div><div><div class="note">3번 · 응용</div><b>1·2번 결과에 따라 출제</b></div></div></div>'
+    + '<div class="panel"><h2>채점 방식</h2><ul class="rules">'
+    + '<li><b>예제 실행</b>은 지문의 예제만 돌려 봅니다. <b>제출</b>하면 테스트 케이스 100개를 서버에서 모두 실행하고, 케이스가 끝날 때마다 칸이 채워집니다. 다음 문제로 넘어가기 전까지 몇 번이든 다시 제출할 수 있고, 마지막 제출이 반영됩니다.</li>'
+    + '<li>테스트 케이스는 입력 크기별로 그룹 5개(그룹당 20개)로 나뉩니다. 제출 후 그룹마다 몇 개를 맞혔는지 볼 수 있습니다. 비공개 케이스의 입력과 정답은 보여 주지 않습니다.</li>'
+    + '<li>언어는 Python 3과 Java 17 중에서 고릅니다. ' + (CAND.java ? 'Java는 클래스 이름을 바꾸지 마세요 (표준 입출력 Main, 함수형 Solution). 케이스마다 static 변수는 새로 초기화됩니다.' : '<b>이 서버에는 JDK가 없어 Java는 선택할 수 없습니다.</b>') + '</li>'
+    + '<li>케이스마다 제한 시간은 지문 위에 표시됩니다. Python은 깊은 재귀도 돌아가지만, 가능하면 반복문으로 작성하세요.</li>'
+    + '<li>코드 아래 <b>코드 설명</b> 칸에 접근 방법이나 복잡도를 적을 수 있습니다 (선택, 최대 ' + NOTE_MAX + '자). 면접관이 코드와 함께 읽으며, 점수와 3번 난이도에는 반영되지 않습니다.</li>'
+    + '<li>3번 난이도는 1·2번 테스트 케이스 결과로 정해집니다. 기준선에 아주 가깝고 틀린 부분이 경계값 같은 작은 실수로 설명되면 한 단계 높은 문제가 나올 수 있습니다.</li>'
+    + '<li>제한 시간이 끝나면 지금 문제의 마지막 저장 코드가 자동으로 제출되고 시험이 끝납니다. 3번을 준비하는 동안에는 시간이 줄지 않습니다.</li></ul></div>'
+    + '<div class="row"><button class="btn pri lg" id="btn-start">시험 시작</button><span class="err" id="start-err"></span></div></div></section>';
+  $('btn-start').onclick = async () => {
+    $('btn-start').disabled = true;
+    try { const r = await api('/api/login', {no: CAND.no, name: CAND.name}); SID = r.sid; store.set('cl-sid', SID); refresh(); }
+    catch (e) { $('start-err').textContent = e.message; $('btn-start').disabled = false; }
+  };
+}
+function setTimer() {
+  const t = $('timer'), show = EXAM && EXAM.status === 'solving';
+  t.hidden = !show; if (!show) return;
+  const l = Math.max(0, EXAM.time_left);
+  t.textContent = String(Math.floor(l / 60)).padStart(2, '0') + ':' + String(l % 60).padStart(2, '0'); t.classList.toggle('low', l < 600);
+}
+async function refresh() {
+  clearTimeout(poll);
+  try { EXAM = await api('/api/exam/' + SID); } catch (e) { SID = null; store.set('cl-sid', ''); return renderLogin(e.message); }
+  setWho('면접자', EXAM.name + ' · ' + EXAM.job + ' 직무');
+  setTimer();
+  if (EXAM.status === 'preparing') return renderPrep();
+  if (EXAM.status === 'finalizing' || EXAM.status === 'done') return renderResult();
+  if (!WS || !$('ws-code') || $('main').dataset.slot !== String(EXAM.slot)) renderSolve();
+  poll = setTimeout(refresh, 20000);      // 시간 확인 (자동 제출은 서버가 한다)
+}
+function renderPrep() {
+  WS = null; $('main').dataset.slot = 'prep'; renderSteps(3);
+  const st = {}; (EXAM.steps || []).forEach(s => st[s.name] = s);
+  const order = PREP_ORDER.filter(k => k !== 'S1.critic' || st[k]);
+  $('main').innerHTML = '<section class="page"><div class="wrap"><div><div class="eyebrow">3번 · 응용</div><h1>3번 문제를 준비하고 있습니다</h1><p class="lead">1·2번 결과로 난이도를 정하고, 코드 리뷰와 검색으로 문제를 만든 뒤 테스트 케이스로 검증합니다. 보통 1~3분 걸리며, 기다리는 동안 제한 시간은 줄지 않습니다.</p></div>'
+    + '<div class="panel"><ol class="gsteps">' + order.map((k, n) => { const s = st[k] || {}, cls = s.status === 'done' ? 'done' : s.status === 'act' ? 'act' : s.status === 'fail' ? 'fail' : '';
+      return '<li class="' + cls + '"><span class="ic">' + (cls === 'done' ? '✓' : cls === 'fail' ? '!' : n + 1) + '</span><div><b>' + esc(STEP_NAMES[k][0]) + '</b><div class="d">' + esc(cls === 'fail' ? '대체 경로로 이어 갑니다' : STEP_NAMES[k][1]) + '</div></div></li>'; }).join('') + '</ol></div></div></section>';
+  poll = setTimeout(refresh, 1500);
+}
+function renderSolve() {
+  const P = EXAM.problem, sv = EXAM.saved || {}, slot = EXAM.slot;
+  renderSteps(slot);
+  $('main').dataset.slot = String(slot);
+  $('main').innerHTML = '<div id="wsroot" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
+  WS = new Workspace($('wsroot'), {
+    P, code: sv.code, note: sv.note, lang: sv.lang, label: slot + '번 · ' + (slot === 1 ? '알고리즘' : '응용'), subs: EXAM.subs, java: EXAM.java, last: EXAM.last,
+    runPath: '/api/exam/' + SID + '/run', submitPath: '/api/exam/' + SID + '/submit_stream',
+    onSaved: b => api('/api/exam/' + SID + '/save', b).catch(() => {}),
+    onSubmitted: r => { EXAM.last = r; },
+    nextLabel: slot === 3 ? '제출 마치고 결과 보기 →' : '다음 문제 →',
+    onNext: async ws => {
+      if (ws.busy || confirmBusy) return;
+      if (!EXAM.last) {
+        if ($('cf-box')) return;
+        const box = document.createElement('div'); box.className = 'confirm'; box.id = 'cf-box';
+        box.innerHTML = '<span>아직 제출하지 않았습니다. 넘어가면 이 문제는 0점이 되고 다시 돌아올 수 없습니다.</span><span class="sp"></span><button class="btn" id="cf-no">계속 풀기</button><button class="btn pri" id="cf-yes">0점으로 넘어가기</button>';
+        $('ws-out').prepend(box);
+        $('cf-no').onclick = () => box.remove();
+        $('cf-yes').onclick = () => goNext(ws);
+        return;
+      }
+      goNext(ws);
+    },
+  });
+}
+async function goNext(ws) {
+  confirmBusy = true; ws.setBusy(true);
+  try { await ws.flush(); await api('/api/exam/' + SID + '/next', {}); }
+  catch (e) { if ($('ws-out')) $('ws-out').innerHTML = '<div class="case"><div class="msg">' + esc(e.message) + '</div></div>'; ws.setBusy(false); }
+  confirmBusy = false; WS = null; refresh();
+}
+function renderResult() {
+  WS = null; $('main').dataset.slot = 'done'; renderSteps(4); $('timer').hidden = true;
+  const S = EXAM.summary || [];
+  const total = S.reduce((a, s) => a + (s.pass || 0), 0), totalN = S.reduce((a, s) => a + (s.total || 0), 0);
+  const rows = S.map(s => '<tr><td>' + s.slot + '번</td><td><b>' + esc(s.title || '') + '</b></td><td>' + (s.skipped ? '미제출' : esc(s.lang === 'java' ? 'Java' : 'Python')) + '</td><td class="num">' + s.subs + '</td><td class="num">' + (s.pass || 0) + ' / ' + s.total + '</td><td class="num">' + (s.groups || []).map(g => g.p).join(' · ') + '</td></tr>').join('');
+  $('main').innerHTML = '<section class="page"><div class="wrap">'
+    + '<div><div class="eyebrow">응시 결과</div><h1>' + (EXAM.time_up ? '제한 시간이 끝나 시험을 마쳤습니다' : '코딩 테스트를 마쳤습니다') + '</h1><p class="lead">문항별로 테스트 케이스를 몇 개 맞혔는지 보여 줍니다. 등급과 정답 코드는 공개하지 않습니다. 풀이 시간 약 ' + (EXAM.minutes ?? '-') + '분 (3번 준비 시간 제외).</p></div>'
+    + '<div class="panel"><div class="row" style="align-items:baseline"><span class="big">' + total + '</span><span class="note">/ ' + totalN + '개 테스트 케이스 통과</span></div></div>'
+    + '<div class="panel"><h2>문항별 결과</h2><div class="tw"><table class="t"><thead><tr><th>문항</th><th>문제</th><th>언어</th><th>제출</th><th>통과</th><th>그룹 1~5 통과 (각 20개)</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>'
+    + S.map(s => s.groups ? '<details class="fold"><summary>' + s.slot + '번 그룹별 결과</summary>' + groupsHTML(s.groups) + '</details>' : '').join('')
+    + '<div class="row"><span class="note">' + (EXAM.status === 'finalizing' ? '결과를 정리하는 중입니다 (3번 코드 리뷰). 이 창을 닫아도 서버에서 이어서 만듭니다.' : '결과가 저장되었습니다.') + '</span><span class="sp"></span><button class="btn" id="btn-again">로그아웃</button></div>'
+    + '</div></section>';
+  $('btn-again').onclick = () => { SID = null; CAND = null; EXAM = null; store.set('cl-sid', ''); location.hash = ''; route(); };
+  if (EXAM.status === 'finalizing') poll = setTimeout(refresh, 4000);
+}
+setInterval(() => {
+  if (!EXAM || EXAM.status !== 'solving' || location.hash === '#admin' || !SID) return;
+  EXAM.time_left = Math.max(0, EXAM.time_left - 1); setTimer();
+  if (EXAM.time_left === 0 && !EXAM._timeUpSent) { EXAM._timeUpSent = true; (WS ? WS.flush() : Promise.resolve()).finally(() => { WS = null; refresh(); }); }
+}, 1000);
+
+/* ================= 관리자 ================= */
+const ADM = {token: null, sel: null, view: 'list', practice: null, detailT: null};
+const SRC = {llm: ['AI 출제', 'acc'], fallback: ['대체 문제', 'warn']};
+const REVIEW_KEYS = {readability: '가독성', complexity: '복잡도', edge: '경계 처리', idiom: '언어 관용법', explain: '설명과 코드 일치'};
+const START = {L5: 60, L4: 45, L3: 30, L2: 15, L1: 0};
+function renderAdminLogin(err) {
+  setWho(null);
+  loginShell('관리자 로그인', '응시 결과 관리', '관리자 비밀번호를 입력하세요 (.env의 CT_ADMIN_PASSWORD, 기본 admin).',
+    '<form class="panel" id="adm-form"><label>비밀번호<input id="in-pw" type="password" autocomplete="off"></label><button class="btn pri" type="submit">관리자로 로그인</button><div class="err" id="login-err">' + esc(err || '') + '</div></form>');
+  $('adm-form').onsubmit = async e => {
+    e.preventDefault();
+    try { ADM.token = (await api('/api/admin/login', {password: $('in-pw').value})).token; ADM.view = 'list'; renderAdmin(); }
+    catch (x) { $('login-err').textContent = x.message; }
+  };
+}
+async function renderAdmin() {
+  clearTimeout(ADM.detailT);
+  renderSteps(-1); $('timer').hidden = true;
+  if (!ADM.token) return renderAdminLogin();
+  setWho('관리자', 'coding_lab', () => { ADM.token = null; ADM.sel = null; renderAdminLogin(); });
+  if (ADM.view === 'practice') return renderPractice();
+  let rows, h;
+  try { [rows, h] = await Promise.all([api('/api/admin/attempts'), api('/api/health')]); } catch (e) { ADM.token = null; return renderAdminLogin(e.message); }
+  const s = h.search || {};
+  const list = rows.length ? '<div class="tw"><table class="t"><thead><tr><th>지원자</th><th>3번 환산</th><th>도달 등급</th><th>통과 1·2·3</th></tr></thead><tbody>' + rows.map(r => '<tr class="click' + (ADM.sel === r.sid ? ' sel' : '') + '" data-sid="' + esc(r.sid) + '"><td><b>' + esc(r.name) + '</b> <span class="note">' + esc(r.no) + ' · ' + esc(r.job) + '</span><div class="note">' + new Date(r.created * 1000).toLocaleString() + ' · ' + esc(r.status) + '</div></td><td class="num"><b>' + fmt1(r.q3score) + '</b></td><td>' + esc(r.tier || '-') + (r.boost ? ' <span class="chip acc">상향</span>' : '') + (r.source === 'fallback' ? ' <span class="chip warn">대체</span>' : '') + '</td><td class="num">' + r.pass.map(x => x ?? '-').join(' · ') + '</td></tr>').join('') + '</tbody></table></div>'
+    : '<div class="empty">아직 응시 기록이 없습니다. 지원자 화면에서 시험을 한 번 보면 여기에 나타납니다.</div>';
+  const llm = h.llm || {}, ol = llm.ollama || {};
+  $('main').innerHTML = '<section class="page"><div class="wrap wide">'
+    + '<div class="row"><div><div class="eyebrow">관리자 화면</div><h1>응시 결과</h1></div><span class="sp"></span><button class="btn" id="go-practice">문제 미리 풀기</button><button class="btn" id="go-refresh">새로고침</button></div>'
+    + '<div class="panel"><dl class="kv"><dt>Claude</dt><dd>' + (llm.claude ? '켜짐 · ' + esc(Object.values(llm.claude_models || {}).join(' / ')) : '<span class="chip bad">꺼짐</span>') + '</dd>'
+    + '<dt>Ollama (대체)</dt><dd>' + (ol.ok ? '연결됨 · ' + esc(llm.ollama_model) + (ol.has_model ? '' : ' <span class="chip warn">모델 없음</span>') : '<span class="chip warn">연결 안 됨</span>') + '</dd>'
+    + '<dt>Java</dt><dd>' + esc(h.java || '없음') + '</dd><dt>검색 문서</dt><dd>' + (h.search_warm && h.search_warm.done ? (s.files ? s.files.map(f => esc(f.file) + ' ' + f.chunks + '청크').join(', ') + ' · ' + esc(s.chunker || '') + (s.errors && s.errors.length ? ' <span class="chip bad">' + esc(s.errors.join(' / ')) + '</span>' : '') : '<span class="chip bad">' + esc((h.search_warm || {}).error || '없음') + '</span>') : '색인 만드는 중…') + '</dd></dl></div>'
+    + '<div class="adm"><div class="panel"><h2>응시자</h2><p class="note" style="margin:0 0 8px">3번 환산 점수 = 등급별 시작 점수 + 40 × 3번 부분 점수 (TRD CT-24)</p>' + list + '</div><div id="adm-detail"><div class="panel"><p class="note" style="margin:0">왼쪽에서 응시자를 고르면 자세한 결과가 나옵니다.</p></div></div></div>'
+    + '</div></section>';
+  $('go-practice').onclick = () => { ADM.view = 'practice'; ADM.practice = null; renderAdmin(); };
+  $('go-refresh').onclick = renderAdmin;
+  document.querySelectorAll('tr[data-sid]').forEach(tr => tr.onclick = () => { document.querySelectorAll('tr[data-sid]').forEach(x => x.classList.toggle('sel', x === tr)); openAttempt(tr.dataset.sid); });
+  if (ADM.sel) openAttempt(ADM.sel);
+}
+async function openAttempt(sid) {
+  clearTimeout(ADM.detailT);
+  ADM.sel = sid;
+  if (!$('adm-detail')) return;
+  let D;
+  try { D = await api('/api/admin/attempt/' + sid); } catch (e) { $('adm-detail').innerHTML = '<div class="panel"><div class="msg">' + esc(e.message) + '</div></div>'; return; }
+  if (!$('adm-detail') || ADM.sel !== sid) return;
+  $('adm-detail').innerHTML = attemptHTML(D);
+  document.querySelectorAll('.ans-lang').forEach(sel => sel.onchange = () => { const P = D.problems[sel.dataset.q]; $('ans-' + sel.dataset.q).textContent = sel.value === 'java' ? P.ref_java : P.ref_python; });
+  const st = D.attempt.status;
+  if (st === 'finalizing' || (D.s1 && D.s1.ready === false)) ADM.detailT = setTimeout(() => { if (location.hash === '#admin' && ADM.view === 'list') openAttempt(sid); }, 3000);
+}
+function reviewHTML(q) {
+  return '<div class="review">' + Object.keys(REVIEW_KEYS).filter(k => q[k]).map(k => '<p><b>' + REVIEW_KEYS[k] + '</b>' + esc(q[k]) + '</p>').join('')
+    + (q.skill ? '<p><b>실력 수준 (LLM, 잠정 척도)</b><span class="chip acc">' + esc(q.skill.level) + '</span> ' + esc(q.skill.reason || '') + '</p>' : '') + '</div>';
+}
+function attemptHTML(D) {
+  const A = D.attempt, s = D.s1 || {}, f = D.final || {}, res = D.res || {}, rv = s.review || {};
+  const src = SRC[s.q3_source] || ['-', ''];
+  const lv = f.level || s.level;
+  const p = i => (res[i] && !res[i].skipped) ? res[i].partial : (res[i] ? 0 : null);
+  let h = '<div class="panel"><div class="score-hero"><div><div class="note">3번 환산 점수</div><div class="big num">' + fmt1(f.q3score) + '</div></div>'
+    + '<dl class="kv"><dt>지원자</dt><dd><b>' + esc(A.name) + '</b> · 수험번호 ' + esc(A.no) + ' · ' + esc(A.job) + ' 직무 · <span class="chip">' + esc(A.status) + '</span></dd>'
+    + '<dt>도달 등급</dt><dd>' + esc(s.tier_label || '-') + ' <span class="chip ' + src[1] + '">' + src[0] + '</span>' + (f.band ? ' · 면접 난이도 밴드 <b>' + esc(f.band) + '</b>' : '') + '</dd>'
+    + (s.boost ? '<dt>경계 상향</dt><dd>기본 ' + esc(s.base_level) + ' → <b>' + esc(s.level) + '</b> (평균 ' + fmt1(s.boost.avg) + ', 기준선 ' + s.boost.cut + ')<br>' + (s.boost.reasons || []).map(esc).join('<br>') + '</dd>' : '')
+    + '<dt>1·2번 부분 점수</dt><dd class="num">' + fmt1(p('1')) + ' · ' + fmt1(p('2')) + ' → 평균 ' + fmt1(s.avg) + '</dd>'
+    + '<dt>3번 부분 점수</dt><dd class="num">' + fmt1(p('3')) + (lv ? ' (시작 ' + START[lv] + ' + 40 × ' + fmt1(p('3') || 0) + '%)' : '') + '</dd></dl></div>'
+    + ((s.fallback_flags || []).length ? '<div class="banner" style="margin-top:12px">대체 경로 기록: ' + esc(s.fallback_flags.join(', ')) + '</div>' : '')
+    + (s.error ? '<div class="banner" style="margin-top:12px">S1 그래프 오류: ' + esc(s.error) + '</div>' : '') + '</div>';
+  for (const i of ['1', '2', '3']) {
+    const r = res[i], P = (D.problems || {})[i];
+    if (!P) continue;
+    const q = i === '3' ? ((f.review_q3 || {}).q3) : rv['q' + i];
+    h += '<div class="panel"><div class="qhead"><h2 style="margin:0">' + i + '번 · ' + esc(P.title) + '</h2><span class="chip acc">' + esc(P.tier_label || s.tier_label || '') + '</span><span class="chip">' + esc(TYPE_NAMES[P.type] || P.type || '') + '</span>'
+      + (r ? '<span class="chip">' + (r.lang === 'java' ? 'Java' : 'Python') + '</span><span class="chip">제출 ' + ((D.subs || {})[i] || 0) + '회</span>' + (r.skipped ? '<span class="chip bad">미제출</span>' : '') + (r.auto ? '<span class="chip warn">시간 종료 자동 제출</span>' : '') : '') + '</div>';
+    if (r) {
+      h += '<div class="row" style="margin:10px 0 8px;align-items:baseline"><span class="big">' + r.pass + ' / ' + r.total + '</span><span class="note">부분 점수 ' + fmt1(r.partial) + ' / 100</span></div>' + groupsHTML(r.groups)
+        + (r.verdicts ? '<div style="margin-top:8px">' + cellsHTML(r.verdicts) + '</div>' + legendHTML(r.cnt) : '')
+        + (r.firstErr ? '<div class="msg" style="margin-top:8px">' + esc(r.firstErr) + '</div>' : '');
+    } else h += '<p class="note">아직 결과 없음</p>';
+    h += '<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">'
+      + '<details class="fold"><summary>지원자 코드</summary><pre class="box">' + esc(r && r.code ? r.code : '(비어 있음)') + '</pre></details>'
+      + '<details class="fold"' + (r && r.note ? ' open' : '') + '><summary>지원자 코드 설명' + (r && r.note ? '' : ' (작성 안 함)') + '</summary>' + (r && r.note ? '<pre class="box wrap">' + esc(r.note) + '</pre>' : '<p class="note" style="margin:0">지원자가 설명을 쓰지 않았습니다.</p>') + '</details>'
+      + (q ? '<details class="fold" open><summary>코드 리뷰 의견 (점수 없음)</summary>' + reviewHTML(q) + '</details>'
+        : i === '3' && A.status === 'finalizing' ? '<p class="note">3번 코드 리뷰를 만드는 중입니다. 끝나면 자동으로 나타납니다.</p>'
+        : i === '3' && f.review_q3 && f.review_q3.error ? '<p class="note">3번 리뷰를 만들지 못했습니다 (' + esc(f.review_q3.error) + ')</p>' : '')
+      + '<details class="fold"><summary>문제 지문</summary><div class="stmt" style="border:0;padding:0;overflow:visible">' + statementHTML(P, {showTier: true}) + '</div></details>'
+      + '<details class="fold"><summary>정답 코드 보기</summary><div class="row" style="margin-bottom:6px"><select class="ans-lang" data-q="' + i + '"><option value="py">Python</option>' + (P.ref_java ? '<option value="java">Java</option>' : '') + '</select><span class="note">' + esc(P.origin || (i === '3' ? (s.q3_source === 'llm' ? 'AI 출제 (S1.generate)' : '같은 등급 대체 문제') : '')) + '</span></div><pre class="box" id="ans-' + i + '">' + esc(P.ref_python || '') + '</pre></details>'
+      + '</div></div>';
+  }
+  const sm = rv.summary;
+  if (sm) h += '<div class="panel"><h2>리뷰 요약 (3번 검색 질의 · 화상 면접 weakness_summary)</h2><dl class="kv"><dt>사용 알고리즘</dt><dd>' + esc((sm.algorithms || []).join(', ')) + '</dd><dt>실패 그룹</dt><dd>' + esc(sm.failed_groups || '') + '</dd><dt>약점 태그</dt><dd>' + (sm.weakness_tags || []).map(t => '<span class="chip">' + esc(t) + '</span>').join(' ') + '</dd>' + ((sm.strengths || []).length ? '<dt>잘한 점</dt><dd>' + sm.strengths.map(esc).join('<br>') + '</dd>' : '') + '</dl></div>';
+  h += s1HTML(s, f);
+  return h;
+}
+function s1HTML(s, f) {
+  const rt = s.retrieval || {}, q = rt.query || {};
+  const steps = Object.entries(s.steps || {});
+  let h = '<div class="panel"><h2>3번 출제 경로 · LangGraph 서브그래프 S1</h2>'
+    + (steps.length ? '<ol class="gsteps s1steps">' + steps.map(([k, v], n) => { const cls = v.status === 'done' ? 'done' : v.status === 'act' ? 'act' : v.status === 'fail' ? 'fail' : '';
+        return '<li class="' + cls + '"><span class="ic">' + (cls === 'done' ? '✓' : cls === 'fail' ? '!' : n + 1) + '</span><div><b>' + esc((STEP_NAMES[k] || [k])[0]) + '</b> <code class="note">' + esc(k) + '</code><div class="d">' + esc(v.detail || '') + '</div></div></li>'; }).join('') + '</ol>' : '<p class="note">아직 S1이 돌지 않았습니다 (2번 종료 후 시작).</p>')
+    + (s.traceback ? '<details class="fold"><summary>오류 추적</summary><pre class="box">' + esc(s.traceback) + '</pre></details>' : '');
+  if (rt.candidates || rt.error) {
+    h += '<h3 style="margin-top:14px">검색 (S1.retrieve) <span class="note">정규화 RRF ' + (rt.nrrf ?? '-') + ' (기록용) · ' + (rt.ms ?? '-') + ' ms</span> ' + (rt.flags || []).map(x => '<span class="chip warn">' + esc(x) + '</span>').join(' ') + '</h3>'
+      + (rt.candidates ? '<div class="tw"><table class="t cands"><thead><tr><th>문서</th><th>종류</th><th>유형</th><th>벡터</th><th>BM25</th><th>RRF</th></tr></thead><tbody>' + rt.candidates.map((x, k) => '<tr' + (k < 3 ? ' class="top"' : '') + '><td><b>' + esc(x.id) + '</b><div class="note">' + esc(x.title) + '</div></td><td>' + esc(x.kind) + '</td><td>' + esc((x.types || []).map(t => TYPE_NAMES[t] || t).join(', ')) + '</td><td class="num">' + (x.dense_rank ?? '-') + '</td><td class="num">' + (x.bm25_rank ?? '-') + '</td><td class="num">' + x.rrf + '</td></tr>').join('') + '</tbody></table></div><p class="note" style="margin:4px 0 0">위 3개(색칠)가 출제 근거입니다.</p>' : '<p class="note">' + esc(rt.error) + '</p>')
+      + (q.dense ? '<details class="fold" style="margin-top:8px"><summary>검색 질의</summary><div class="lbl">필요 알고리즘 (틀린 문제의 유형)</div><div>' + ((q.need || []).length ? q.need.map(t => '<span class="chip acc">' + esc(t) + '</span>').join(' ') : '<span class="note">없음 (1·2번 모두 100점 또는 꺼짐)</span>') + '</div><div class="lbl" style="margin-top:6px">벡터 (HyDE + 요약 + 필요 알고리즘)</div><pre class="box wrap">' + esc(q.dense) + '</pre><div class="lbl">BM25 (약점 태그 + 알고리즘 + 실패 패턴 + 필요 알고리즘)</div><pre class="box wrap">' + esc(q.bm25) + '</pre></details>' : '');
+  }
+  if (s.hyde) h += '<details class="fold" style="margin-top:8px"><summary>HyDE 가상 설명서 (검색에만 사용, 출제 프롬프트에 넣지 않음)</summary><pre class="box wrap">' + esc(s.hyde) + '</pre></details>';
+  if (s.critic) h += '<details class="fold" style="margin-top:8px" open><summary>코드 검사 전문가 (S1.critic) ' + (s.critic.label ? '<span class="chip warn">' + esc(s.critic.label) + '</span>' : '') + '</summary><pre class="box wrap">' + esc(JSON.stringify(s.critic, null, 1)) + '</pre></details>';
+  if (s.fusion) h += '<details class="fold" style="margin-top:8px"><summary>RAG-Fusion 기록 (11-06 제거 전 응시)</summary><pre class="box wrap">' + esc(JSON.stringify(s.fusion, null, 1)) + '</pre></details>';
+  h += '<h3 style="margin-top:14px">출제</h3><dl class="kv"><dt>출처</dt><dd>' + esc((SRC[s.q3_source] || ['-'])[0]) + (s.gen_attempts ? ' (' + s.gen_attempts + '회 시도)' : '') + '</dd><dt>유형</dt><dd>' + esc(TYPE_NAMES[s.q3_type] || s.q3_type || '-') + (s.type_reason ? ' · ' + esc(s.type_reason) : '') + '</dd>'
+    + ((s.verify_errors || []).length ? '<dt>출제 실패 이력</dt><dd>' + s.verify_errors.map(v => esc(v.attempt + '회차: ' + v.error)).join('<br>') + '</dd>' : '') + '</dl>';
+  const calls = s.llm_calls || [];
+  h += '<h3 style="margin-top:14px">LLM 호출 <span class="note">' + calls.length + '회 · 3번 준비 상한 6회</span></h3>' + (calls.length ? '<div class="tw"><table class="t"><thead><tr><th>단계</th><th>응답</th><th>모델</th><th>ms</th><th>실패 이력</th></tr></thead><tbody>' + calls.map(c => '<tr><td>' + esc(c.step) + '</td><td>' + esc(c.provider) + '</td><td>' + esc(c.model) + '</td><td class="num">' + c.ms + '</td><td class="note">' + esc((c.errors || []).join(' / ')) + '</td></tr>').join('') + '</tbody></table></div>' : '<p class="note">아직 없음</p>');
+  if (f.weakness_summary) h += '<details class="fold" style="margin-top:8px"><summary>화상 면접으로 넘기는 weakness_summary</summary><pre class="box wrap">' + esc(JSON.stringify(f.weakness_summary, null, 1)) + '</pre></details>';
+  return h + '</div>';
+}
+async function renderPractice() {
+  if (!ADM.practice) {
+    let list;
+    try { list = await api('/api/admin/problems'); } catch (e) { return renderAdminLogin(e.message); }
+    $('main').innerHTML = '<section class="page"><div class="wrap wide"><div class="row"><div><div class="eyebrow">관리자 화면</div><h1>문제 미리 풀기</h1></div><span class="sp"></span><button class="btn" id="back-list">← 응시 결과</button></div>'
+      + '<p class="lead">지원자가 받는 문제를 같은 서버 채점으로 먼저 풀어 볼 수 있습니다. 기록되지 않습니다. 3번 AI 출제 문제는 응시마다 새로 만들어지므로 응시 결과에서 확인하세요.</p>'
+      + '<div class="panel"><div class="tw"><table class="t"><thead><tr><th>문항</th><th>문제</th><th>등급</th><th>유형</th><th>오답 코드</th></tr></thead><tbody>' + list.map(p => '<tr class="click" data-pid="' + esc(p.id) + '"><td>' + (p.slot === 3 ? '3번 대체' : p.slot + '번') + '</td><td><b>' + esc(p.title) + '</b><div class="note">' + esc(p.origin) + '</div></td><td>' + esc(p.tier_label) + '</td><td>' + esc(TYPE_NAMES[p.type] || p.type) + '</td><td class="note">' + p.wrongs + '개</td></tr>').join('') + '</tbody></table></div></div></div></section>';
+    $('back-list').onclick = () => { ADM.view = 'list'; renderAdmin(); };
+    document.querySelectorAll('tr[data-pid]').forEach(tr => tr.onclick = () => { ADM.practice = tr.dataset.pid; renderAdmin(); });
+    return;
+  }
+  let P, h;
+  try { [P, h] = await Promise.all([api('/api/admin/problem/' + encodeURIComponent(ADM.practice)), api('/api/health')]); } catch (e) { ADM.practice = null; return renderAdmin(); }
+  const top = '<div class="row" style="margin-bottom:10px"><button class="btn sm" id="back-prac">← 문제 목록</button><span class="chip warn">관리자 미리 풀기 · 기록되지 않음</span></div>';
+  $('main').innerHTML = '<div id="wsroot" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
+  new Workspace($('wsroot'), {P, label: P.slot === 3 ? '3번 대체 문제' : P.slot + '번', showTier: true, practice: true, extraTop: top, java: !!h.java,
+    code: store.get('cl-prac-' + P.id), onSaved: b => { store.set('cl-prac-' + P.id, b.code); return Promise.resolve(); },
+    runPath: '/api/admin/practice/' + encodeURIComponent(P.id) + '/run', submitPath: '/api/admin/practice/' + encodeURIComponent(P.id) + '/submit_stream'});
+  $('back-prac').onclick = () => { ADM.practice = null; renderAdmin(); };
+}
+
+/* ================= 화면 전환 ================= */
+function route() {
+  clearTimeout(poll); clearTimeout(ADM.detailT);
+  const admin = location.hash === '#admin';
+  $('brand-sub').textContent = admin ? '관리자' : '면접자 응시';
+  document.title = 'AI 면접 코딩 테스트 · ' + (admin ? '관리자' : '면접자 응시');
+  if (admin) return renderAdmin();
+  WS = null;
+  SID = SID || store.get('cl-sid') || null;
+  if (SID) return refresh();
+  if (CAND) return renderIntro();
+  renderLogin();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+<script>
+/* ===== 디자인 미리보기 전용: 화면 바로가기 막대 (실제 화면에는 없음) ===== */
+(function () {
+  const bar = document.createElement('div');
+  bar.id = 'demo-bar';
+  bar.innerHTML = '<style>#demo-bar{position:fixed;left:12px;bottom:12px;z-index:50;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:calc(100vw - 24px);box-shadow:0 4px 16px rgba(0,0,0,.25)}'
+    + '#demo-bar b{margin-right:4px}#demo-bar button{border:0;border-radius:6px;padding:3px 8px;font-size:12px;background:rgba(255,255,255,.14);color:inherit}#demo-bar button:hover{background:rgba(255,255,255,.28)}'
+    + '#demo-bar .g{opacity:.6;margin-left:6px}#demo-bar.min>*:not(.tg){display:none}</style>'
+    + '<b>디자인 미리보기 · 가짜 데이터</b><span class="g">지원자</span>'
+    + '<button data-go="login">로그인</button><button data-go="intro">안내</button><button data-go="s1">1번</button><button data-go="s2">2번</button><button data-go="prep">3번 준비</button><button data-go="s3">3번</button><button data-go="done">결과</button>'
+    + '<span class="g">관리자</span><button data-go="alogin">로그인</button><button data-go="alist">응시 결과</button><button data-go="aprac">미리 풀기</button>'
+    + '<span class="g">테마</span><button data-go="theme">밝게/어둡게</button><button class="tg" data-go="min">접기</button>';
+  document.body.appendChild(bar);
+  const toCand = () => { if (location.hash) history.replaceState(null, '', location.pathname); };
+  const toAdm = () => { if (location.hash !== '#admin') history.replaceState(null, '', '#admin'); };
+  bar.addEventListener('click', e => {
+    const k = e.target.dataset && e.target.dataset.go; if (!k) return;
+    clearTimeout(poll); clearTimeout(ADM.detailT);
+    if (k === 'min') { bar.classList.toggle('min'); e.target.textContent = bar.classList.contains('min') ? '미리보기 막대' : '접기'; return; }
+    if (k === 'theme') { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; return; }
+    if (k[0] === 'a') {
+      toAdm(); ADM.token = k === 'alogin' ? null : 'demo'; ADM.view = k === 'aprac' ? 'practice' : 'list'; ADM.practice = null; ADM.sel = k === 'alist' ? 'demo' : null; route(); return;
+    }
+    toCand(); WS = null;
+    if (k === 'login') { SID = null; CAND = null; store.set('cl-sid', ''); return route(); }
+    if (k === 'intro') { SID = null; store.set('cl-sid', ''); CAND = {no: '2026-0101', name: '김정돌', job: 'BE', minutes: 90, java: true}; return route(); }
+    const map = {s1: ['solving', 1], s2: ['solving', 2], prep: ['preparing'], s3: ['solving', 3], done: ['done']};
+    __DEMO.go(...map[k]); SID = 'demo'; store.set('cl-sid', 'demo'); $('main').dataset.slot = ''; route();
+  });
+})();
+
+</script>
+</body>
+</html>

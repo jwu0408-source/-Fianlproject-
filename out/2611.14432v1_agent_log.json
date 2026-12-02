@@ -1,0 +1,117 @@
+{
+  "pdf": "2611.14432v1.pdf",
+  "status": "반영",
+  "label": "기술",
+  "version": 1,
+  "outcomes": [
+    "기술 문서 반영 v1: 01_3급프로젝트.md, 03_1급프로젝트.md, 14_단위코드설명서.md"
+  ],
+  "summary": "BEHAVIOR Challenge 2026 VLA 로봇 정책 기술 논문(2611.14432v1)을 기술/논문·기술자료로 분류하고 번역해 벡터 DB에 저장했습니다. 3급·1급 프로젝트와 단위 코드 설명서를 코퍼스에 반영해 v1이 됐고 검증도 통과했습니다. 2급 프로젝트와 연구 논문은 재생성을 2회씩 해도 섹션 수 기준을 못 채워 제외했습니다. 장애 해결 과제는 필수 섹션이 없어 제외했고, 인력 요청서 후보는 0개라 승인 요청은 하지 않았습니다.",
+  "llm_calls": 13,
+  "dry_run": false,
+  "transcript": [
+    {
+      "step": 1,
+      "tool": "read_document",
+      "input": {},
+      "result": "{\"pages\": 15, \"body_chars\": 54668, \"chars_per_page\": 3645, \"chunks\": 128, \"images\": 15, \"sparse\": false, \"reference_chars\": 6248, \"excerpt\": \"One Policy for 100 Household Tasks: Our Solution for the 2026 BEHAVIOR Challenge\\n\\nIlia Larchenko Gleb Zarin Atindra Nair Keerti Manney\\n\\nilya.larchenko@gmail.com zaringleb@gmail.com atindra.nair@gmail.com keertimanney@gmail.com Vitaly Kleban Mirko Kiefer Anjana Yodaiken\\n\\nvitaly.kleban@gmail.com mirko\"}"
+    },
+    {
+      "step": 2,
+      "tool": "classify",
+      "input": {},
+      "result": "{\"hr_chunk_ratio\": 0.18, \"thresholds\": {\"인사 LLM 확인\": 0.15, \"비기술 판정\": 0.5}, \"hr_llm\": {\"is_hr\": false, \"reason\": \"BEHAVIOR 챌린지에 제출한 로봇 비전-언어-행동(VLA) 모델의 구조, 학습 방법, 평가 결과를 다룬 기술 논문 발췌다. 인재상, 채용, 평가, 인재 육성, 근무 규정 같은 인사 내용은 없으므로 기술 LLM이 처리할 문서다.\", \"summary\": \"\"}, \"tech_llm\": {\"is_tech\": true, \"reason\": \"BEHAVIOR Challenge 2026 솔루션을 설명하는 기술 보고서 발췌로, VLA 모델(π0.5 기반), 변동 감소 flow matching, 학습 설정(B300·H200, 배치 크기, 학습률), 평가 인프라, LLM 에이전트 제어와 Q 점수 같은 실험 결과를 구체적으로 다룬다.\"}, \"auto_label\": \"기술\", \"has_hr_content\": false}"
+    },
+    {
+      "step": 3,
+      "tool": "set_label",
+      "input": {
+        "label": "기술",
+        "hr_content": false,
+        "doc_kind": "논문·기술자료",
+        "reason": "BEHAVIOR Challenge 로봇 VLA 정책 기술 보고서. HR LLM이 인사 내용 없음으로 확인."
+      },
+      "result": "{\"label\": \"기술\", \"hr_content\": false, \"doc_kind\": \"논문·기술자료\", \"differs_from_auto\": false, \"allowed\": {\"인사 추가안\": false, \"기술 문서\": true, \"장애 회고\": false}}"
+    },
+    {
+      "step": 4,
+      "tool": "translate_and_store",
+      "input": {},
+      "result": "{\"translation_reused\": true, \"ko_chars\": 37395, \"ko_chunks\": 84, \"vectordb\": {\"added\": 0, \"overwritten\": 84, \"deleted\": 0, \"total\": 186}}"
+    },
+    {
+      "step": 5,
+      "tool": "propose_tech_docs",
+      "input": {},
+      "result": "{\"product\": \"손재주\", \"topic_code\": \"VLA\", \"research_area\": \"단일 체크포인트 비전-언어-행동(VLA) 모델 기반의 다작업 로봇 조작 정책과, 이를 재현 가능하게 평가하는 시뮬레이션 인프라 연구\", \"docs\": {\"3급프로젝트\": {\"ok\": true, \"sections\": 8, \"need_at_least\": 2, \"assigned_chunks\": 16, \"dropped\": [], \"off_length\": 0}, \"2급프로젝트\": {\"ok\": false, \"sections\": 1, \"need_at_least\": 3, \"assigned_chunks\": 18, \"dropped\": [], \"off_length\": 1}, \"1급프로젝트\": {\"ok\": true, \"sections\": 4, \"need_at_least\": 2, \"assigned_chunks\": 17, \"dropped\": [], \"off_length\": 0}, \"연구항목논문\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 4, \"assigned_chunks\": 15, \"dropped\": [], \"off_length\": 0}, \"단위코드설명서\": {\"ok\": true, \"sections\": 2, \"need_at_least\": 1, \"assigned_chunks\": 18, \"dropped\": [\"의미론적 단계 병합 (그리디): '### 설명서'·'### 코드' 형식이 아님\"], \"off_length\": 0}}, \"ready\": [\"3급프로젝트\", \"1급프로젝트\", \"단위코드설명서\"], \"idea_reused\": true}"
+    },
+    {
+      "step": 6,
+      "tool": "regenerate_doc",
+      "input": {
+        "doc_type": "2급프로젝트",
+        "instruction": "섹션을 최소 3개 이상으로 나누고, 각 섹션 분량을 규정 길이에 맞춰 작성할 것."
+      },
+      "result": "{\"product\": \"손재주\", \"topic_code\": \"VLA\", \"research_area\": \"단일 체크포인트 비전-언어-행동(VLA) 모델 기반의 다작업 로봇 조작 정책과, 이를 재현 가능하게 평가하는 시뮬레이션 인프라 연구\", \"docs\": {\"3급프로젝트\": {\"ok\": true, \"sections\": 8, \"need_at_least\": 2, \"assigned_chunks\": 16, \"dropped\": [], \"off_length\": 0}, \"2급프로젝트\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 3, \"assigned_chunks\": 18, \"dropped\": [], \"off_length\": 0}, \"1급프로젝트\": {\"ok\": true, \"sections\": 4, \"need_at_least\": 2, \"assigned_chunks\": 17, \"dropped\": [], \"off_length\": 0}, \"연구항목논문\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 4, \"assigned_chunks\": 15, \"dropped\": [], \"off_length\": 0}, \"단위코드설명서\": {\"ok\": true, \"sections\": 2, \"need_at_least\": 1, \"assigned_chunks\": 18, \"dropped\": [\"의미론적 단계 병합 (그리디): '### 설명서'·'### 코드' 형식이 아님\"], \"off_length\": 0}}, \"ready\": [\"3급프로젝트\", \"1급프로젝트\", \"단위코드설명서\"]}"
+    },
+    {
+      "step": 7,
+      "tool": "regenerate_doc",
+      "input": {
+        "doc_type": "연구항목논문",
+        "instruction": "최소 4개 이상의 섹션을 반드시 작성하고, 배정된 청크 내용을 근거로 각 섹션을 채울 것."
+      },
+      "result": "{\"product\": \"손재주\", \"topic_code\": \"VLA\", \"research_area\": \"단일 체크포인트 비전-언어-행동(VLA) 모델 기반의 다작업 로봇 조작 정책과, 이를 재현 가능하게 평가하는 시뮬레이션 인프라 연구\", \"docs\": {\"3급프로젝트\": {\"ok\": true, \"sections\": 8, \"need_at_least\": 2, \"assigned_chunks\": 16, \"dropped\": [], \"off_length\": 0}, \"2급프로젝트\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 3, \"assigned_chunks\": 18, \"dropped\": [], \"off_length\": 0}, \"1급프로젝트\": {\"ok\": true, \"sections\": 4, \"need_at_least\": 2, \"assigned_chunks\": 17, \"dropped\": [], \"off_length\": 0}, \"연구항목논문\": {\"ok\": false, \"sections\": 1, \"need_at_least\": 4, \"assigned_chunks\": 15, \"dropped\": [], \"off_length\": 0}, \"단위코드설명서\": {\"ok\": true, \"sections\": 2, \"need_at_least\": 1, \"assigned_chunks\": 18, \"dropped\": [\"의미론적 단계 병합 (그리디): '### 설명서'·'### 코드' 형식이 아님\"], \"off_length\": 0}}, \"ready\": [\"3급프로젝트\", \"1급프로젝트\", \"단위코드설명서\"]}"
+    },
+    {
+      "step": 8,
+      "tool": "regenerate_doc",
+      "input": {
+        "doc_type": "2급프로젝트",
+        "instruction": "반드시 '## ' 제목 섹션을 3개 이상 출력하고 비어 있지 않게 작성. 기존 형식 규칙을 지킬 것."
+      },
+      "result": "{\"product\": \"손재주\", \"topic_code\": \"VLA\", \"research_area\": \"단일 체크포인트 비전-언어-행동(VLA) 모델 기반의 다작업 로봇 조작 정책과, 이를 재현 가능하게 평가하는 시뮬레이션 인프라 연구\", \"docs\": {\"3급프로젝트\": {\"ok\": true, \"sections\": 8, \"need_at_least\": 2, \"assigned_chunks\": 16, \"dropped\": [], \"off_length\": 0}, \"2급프로젝트\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 3, \"assigned_chunks\": 18, \"dropped\": [], \"off_length\": 0}, \"1급프로젝트\": {\"ok\": true, \"sections\": 4, \"need_at_least\": 2, \"assigned_chunks\": 17, \"dropped\": [], \"off_length\": 0}, \"연구항목논문\": {\"ok\": false, \"sections\": 1, \"need_at_least\": 4, \"assigned_chunks\": 15, \"dropped\": [], \"off_length\": 0}, \"단위코드설명서\": {\"ok\": true, \"sections\": 2, \"need_at_least\": 1, \"assigned_chunks\": 18, \"dropped\": [\"의미론적 단계 병합 (그리디): '### 설명서'·'### 코드' 형식이 아님\"], \"off_length\": 0}}, \"ready\": [\"3급프로젝트\", \"1급프로젝트\", \"단위코드설명서\"]}"
+    },
+    {
+      "step": 9,
+      "tool": "regenerate_doc",
+      "input": {
+        "doc_type": "연구항목논문",
+        "instruction": "섹션 4개 이상(방법, 학습, 평가, 한계 등)으로 나누어 각각 충분히 작성할 것."
+      },
+      "result": "{\"product\": \"손재주\", \"topic_code\": \"VLA\", \"research_area\": \"단일 체크포인트 비전-언어-행동(VLA) 모델 기반의 다작업 로봇 조작 정책과, 이를 재현 가능하게 평가하는 시뮬레이션 인프라 연구\", \"docs\": {\"3급프로젝트\": {\"ok\": true, \"sections\": 8, \"need_at_least\": 2, \"assigned_chunks\": 16, \"dropped\": [], \"off_length\": 0}, \"2급프로젝트\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 3, \"assigned_chunks\": 18, \"dropped\": [], \"off_length\": 0}, \"1급프로젝트\": {\"ok\": true, \"sections\": 4, \"need_at_least\": 2, \"assigned_chunks\": 17, \"dropped\": [], \"off_length\": 0}, \"연구항목논문\": {\"ok\": false, \"sections\": 0, \"need_at_least\": 4, \"assigned_chunks\": 15, \"dropped\": [], \"off_length\": 0}, \"단위코드설명서\": {\"ok\": true, \"sections\": 2, \"need_at_least\": 1, \"assigned_chunks\": 18, \"dropped\": [\"의미론적 단계 병합 (그리디): '### 설명서'·'### 코드' 형식이 아님\"], \"off_length\": 0}}, \"ready\": [\"3급프로젝트\", \"1급프로젝트\", \"단위코드설명서\"]}"
+    },
+    {
+      "step": 10,
+      "tool": "propose_open_issues",
+      "input": {},
+      "result": "{\"ok\": false, \"issues\": [], \"dropped\": [\"과제 '에이전트 대행 제어의 비용과 지연 문': 필수 섹션(남은 질문)이 없어 제외\"]}"
+    },
+    {
+      "step": 11,
+      "tool": "propose_staffing_request",
+      "input": {},
+      "result": "{\"staged\": 0, \"requests\": [], \"excluded\": []}"
+    },
+    {
+      "step": 12,
+      "tool": "apply_to_corpus",
+      "input": {
+        "exclude_docs": [
+          "2급프로젝트",
+          "연구항목논문",
+          "장애해결과제"
+        ]
+      },
+      "result": "{\"applied\": true, \"version\": 1, \"verify\": \"통과\", \"hook\": null, \"changes\": [[\"02_2급프로젝트.md\", \"문서 제외\"], [\"04_연구항목논문.md\", \"문서 제외\"], [\"01_3급프로젝트.md\", \"교체됨\"], [\"03_1급프로젝트.md\", \"교체됨\"], [\"14_단위코드설명서.md\", \"교체됨\"]]}"
+    },
+    {
+      "step": 13,
+      "tool": "finish",
+      "input": {
+        "summary": "BEHAVIOR Challenge 2026 VLA 로봇 정책 기술 논문(2611.14432v1)을 기술/논문·기술자료로 분류하고 번역해 벡터 DB에 저장했습니다. 3급·1급 프로젝트와 단위 코드 설명서를 코퍼스에 반영해 v1이 됐고 검증도 통과했습니다. 2급 프로젝트와 연구 논문은 재생성을 2회씩 해도 섹션 수 기준을 못 채워 제외했습니다. 장애 해결 과제는 필수 섹션이 없어 제외했고, 인력 요청서 후보는 0개라 승인 요청은 하지 않았습니다."
+      },
+      "result": "{\"finished\": true}"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+.env
+*.pdf
+*.zip
+.venv/
+cache/
+data/*.sqlite
+__pycache__/
+.pytest_cache/
+tests/_*.sqlite
+백업

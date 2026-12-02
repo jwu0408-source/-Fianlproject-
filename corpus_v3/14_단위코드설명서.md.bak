@@ -1,0 +1,2024 @@
+# (가상) 정돌테크 단위 코드와 설명서
+
+이 문서는 정돌테크 제품 코드에서 한 가지 알고리즘만 쓰는 작은 함수를 골라 모은 것이다. 각 항목은 업무 상황을 글로 풀어 쓴 설명서와 실제로 실행되는 파이썬 코드로 이루어진다. 코딩 테스트 3번 문제를 만들 때 설명서를 검색하고, 코드는 문제 생성에 참고 자료로 넘긴다.
+
+## UNT-A01 비행 명령 시뮬레이터 (구현/시뮬레이션)
+<!--meta: doc=UNT-A01; doc_type=unit_code; tier=0; topic=DRN; dept=EMB|BE; level=신입|주니어; ct_band=하; algo=impl; disclosure=public; related=PRJ-DRN-3|INC-DRN-01-P|PUB-06; stages=2차-->
+### 설명서
+스카이패스 드론은 비행 전에 명령 목록을 서버에서 한 번 미리 돌려 본다. 격자 지도는 행과 열로 된 문자열 목록이고, `#`은 기둥 같은 장애물이다. 명령은 U, D, L, R 네 글자이며 한 글자에 한 칸씩 움직인다. 이 밖의 글자는 잘못된 명령으로 보고 배터리 변화 없이 건너뛴다. 이동할 칸이 지도 밖이거나 장애물이면 그 명령만 건너뛰고 다음 명령을 읽는다. 한 칸 움직일 때마다 배터리가 1 줄고, 0이 되면 그 자리에서 멈춘다. 출력은 마지막 위치와 남은 배터리다.
+따로 고를 알고리즘은 없고, 규칙을 순서대로 정확히 옮기는 구현 문제다. 명령 길이가 N이면 O(N)이고, N은 최대 10만이다. 명령이 비어 있으면 시작 위치와 처음 배터리를 그대로 돌려준다. 시작 배터리가 0이어도 오류 없이 처리한다. 이 코드는 행과 열을 뒤바꾸는 실수, 막힌 이동에도 배터리를 빼는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 경계값 처리
+
+### 코드
+```python
+MOVES = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
+
+
+def simulate(grid, start, battery, commands):
+    """명령을 순서대로 실행하고 (최종 위치, 남은 배터리)를 돌려준다."""
+    rows, cols = len(grid), len(grid[0]) if grid else 0
+    r, c = start
+    for cmd in commands:
+        if battery == 0:
+            break  # 배터리가 없으면 그 자리에서 멈춘다
+        if cmd not in MOVES:
+            continue  # 모르는 명령은 건너뛴다 (배터리 유지)
+        dr, dc = MOVES[cmd]
+        nr, nc = r + dr, c + dc
+        # 지도 밖이거나 장애물이면 이 명령만 건너뛴다 (배터리 유지)
+        if not (0 <= nr < rows and 0 <= nc < cols) or grid[nr][nc] == "#":
+            continue
+        r, c = nr, nc
+        battery -= 1
+    return (r, c), battery
+
+
+if __name__ == "__main__":
+    grid = ["....", ".#..", "...."]
+    print(simulate(grid, (0, 0), 3, "RDDRU"))  # ((0, 2), 1)
+    print(simulate(grid, (0, 0), 5, ""))       # ((0, 0), 5)
+    print(simulate(grid, (0, 0), 3, "RXR"))    # ((0, 2), 1)
+```
+
+## UNT-A02 히트맵 영역 묶기 (DFS/BFS)
+<!--meta: doc=UNT-A02; doc_type=unit_code; tier=0; topic=MED; dept=AI|BE; level=주니어; ct_band=중; algo=bfsdfs; disclosure=public; related=PRJ-MED-3|INC-MED-02-P|PUB-05; stages=2차-->
+### 설명서
+루미스캔은 분류 결과와 함께 히트맵을 보여 준다. 히트맵은 0~255 값이 담긴 2차원 격자다. 값이 기준값 이상인 칸을 관심 칸으로 보고, 상하좌우로 이어진 관심 칸을 한 영역으로 묶는다. 화면에는 영역마다 테두리 상자를 그리므로 영역 개수와 각 영역의 칸 수가 필요하다. 출력은 칸 수를 큰 순서로 정렬한 목록이다.
+연결 요소를 세는 문제라서 BFS를 쓴다. 재귀 DFS는 512×512 히트맵에서 재귀 깊이 한도를 넘을 수 있어 큐 기반 BFS를 골랐다. 칸 수가 H×W일 때 시간은 O(H×W)이며, 각 칸은 큐에 한 번만 들어간다. 빈 격자나 관심 칸이 없는 격자는 빈 목록을 돌려준다. 큐에 넣을 때 방문 표시를 해야 같은 칸이 여러 번 들어가지 않는다. 이 코드는 대각선까지 이웃으로 세는 실수와 꺼낼 때 방문 표시를 하는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 시간 복잡도
+
+### 코드
+```python
+from collections import deque
+
+
+def find_regions(heat, threshold):
+    """기준값 이상 칸의 4방향 연결 영역 크기를 큰 순서로 돌려준다."""
+    if not heat or not heat[0]:
+        return []
+    h, w = len(heat), len(heat[0])
+    seen = [[False] * w for _ in range(h)]
+    sizes = []
+    for sr in range(h):
+        for sc in range(w):
+            if seen[sr][sc] or heat[sr][sc] < threshold:
+                continue
+            seen[sr][sc] = True  # 큐에 넣을 때 방문 표시
+            q, size = deque([(sr, sc)]), 0
+            while q:
+                r, c = q.popleft()
+                size += 1
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < h and 0 <= nc < w and not seen[nr][nc] \
+                            and heat[nr][nc] >= threshold:
+                        seen[nr][nc] = True
+                        q.append((nr, nc))
+            sizes.append(size)
+    return sorted(sizes, reverse=True)
+
+
+if __name__ == "__main__":
+    heat = [[200, 210, 0], [0, 0, 0], [0, 180, 190]]
+    print(find_regions(heat, 150))  # [2, 2]
+    print(find_regions([], 150))    # []
+```
+
+## UNT-A03 충전 거치대 위치 고르기 (완전탐색)
+<!--meta: doc=UNT-A03; doc_type=unit_code; tier=0; topic=DRN; dept=BE; level=주니어; ct_band=중; algo=brute; disclosure=public; related=PRJ-DRN-3|PUB-06; stages=2차-->
+### 설명서
+스카이패스는 새 시설에 드론 충전 거치대 1대를 놓을 자리를 정한다. 입력은 거치대를 놓을 수 있는 후보 칸 목록과 점검 지점 목록이다. 거리는 격자 위 맨해튼 거리로 잰다. 목표는 가장 먼 점검 지점까지의 거리가 가장 짧은 후보를 고르는 것이다. 거리가 같은 후보가 여럿이면 목록에서 앞선 후보를 고른다. 출력은 고른 후보와 그 최대 거리다.
+후보는 최대 200개, 점검 지점은 최대 500개다. 모든 후보와 지점 쌍을 다 계산해도 10만 번이라 완전탐색이 가장 단순하고 확실하다. 시간은 O(후보 수 × 지점 수)다. 후보나 점검 지점이 비어 있으면 고를 수 없으므로 None을 돌려준다. 이 코드는 최대 거리 대신 평균 거리를 비교하는 실수, 동률일 때 뒤 후보로 덮어쓰는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+def pick_charger(candidates, targets):
+    """가장 먼 점검 지점까지의 거리가 최소인 후보와 그 거리를 돌려준다."""
+    if not candidates or not targets:
+        return None
+    best, best_dist = None, None
+    for cr, cc in candidates:
+        worst = 0
+        for tr, tc in targets:
+            worst = max(worst, abs(cr - tr) + abs(cc - tc))
+        # 더 작을 때만 바꿔서 동률이면 앞선 후보를 유지한다
+        if best_dist is None or worst < best_dist:
+            best, best_dist = (cr, cc), worst
+    return best, best_dist
+
+
+if __name__ == "__main__":
+    cands = [(0, 0), (2, 2), (4, 4)]
+    pts = [(0, 4), (4, 0), (4, 4)]
+    print(pick_charger(cands, pts))  # ((2, 2), 4)
+    print(pick_charger([], pts))     # None
+```
+
+## UNT-A04 비행 예약 충돌 줄이기 (그리디)
+<!--meta: doc=UNT-A04; doc_type=unit_code; tier=0; topic=DRN; dept=BE; level=주니어; ct_band=중; algo=greedy; disclosure=public; related=PRJ-DRN-3|INC-DRN-07-P|INC-DRN-04-P|PUB-06; stages=2차-->
+### 설명서
+스카이패스는 한 시설 공역에 드론 1대만 띄운다. 고객사 담당자들이 비행 예약을 넣으면 시간이 겹치는 예약이 생긴다. 입력은 (시작 분, 끝 분) 목록이고, 끝 시각과 다음 시작 시각이 같으면 겹치지 않는다고 본다. 서버는 겹치지 않게 가장 많은 예약을 승인하고, 승인한 예약 목록을 돌려준다.
+끝나는 시각이 빠른 예약부터 고르는 그리디를 쓴다. 일찍 끝나는 예약을 고를수록 남은 시간이 넓어지므로 이 선택이 항상 최선이다. 시작 시각 순으로 고르면 긴 예약 하나가 짧은 예약 여러 개를 막아 답이 틀린다. 정렬 때문에 O(N log N)이고 N은 하루 최대 5천 건이다. 빈 목록이면 빈 목록을 돌려준다. 끝 시각이 같으면 시작이 늦은 예약을 먼저 보도록 정렬해 결과를 일정하게 만든다. 이 코드는 끝과 시작이 같은 경계를 충돌로 처리하는 실수를 막는다.
+연결 약점 태그: 그리디 판단, 경계값 처리
+
+### 코드
+```python
+def approve_bookings(bookings):
+    """겹치지 않게 가장 많은 비행 예약을 골라 돌려준다."""
+    # 끝 시각이 빠른 순, 같으면 시작이 늦은 순
+    ordered = sorted(bookings, key=lambda b: (b[1], -b[0]))
+    approved = []
+    last_end = float("-inf")
+    for start, end in ordered:
+        if start >= last_end:  # 끝 = 시작이면 겹치지 않는다
+            approved.append((start, end))
+            last_end = end
+    return approved
+
+
+if __name__ == "__main__":
+    reqs = [(540, 600), (550, 560), (560, 620), (600, 660), (620, 630)]
+    print(approve_bookings(reqs))  # [(550, 560), (560, 620), (620, 630)]
+    print(approve_bookings([]))    # []
+```
+
+## UNT-A05 추론 영상 배치 묶기 (동적 계획법)
+<!--meta: doc=UNT-A05; doc_type=unit_code; tier=0; topic=MED; dept=BE|AI; level=주니어|시니어; ct_band=상; algo=dp; disclosure=public; related=PRJ-MED-3|INC-MED-01-P|PUB-04; stages=2차-->
+### 설명서
+루미스캔 추론 서버는 대기 중인 X-ray 영상을 한 번에 묶어 GPU에 올린다. 영상마다 필요한 메모리(MB 단위 정수)와 우선도 점수가 있다. 한 배치의 메모리 합은 한도를 넘으면 안 된다. 목표는 한도 안에서 우선도 합이 가장 큰 영상 묶음을 고르는 것이다. 출력은 최대 우선도 합과 고른 영상 번호 목록이다.
+각 영상을 넣거나 빼는 0/1 배낭 문제라서 동적 계획법을 쓴다. 우선도가 높은 순으로 담는 그리디는 큰 영상 하나가 작은 영상 여러 개를 밀어내 틀린 답을 낸다. 영상 수 N은 최대 100, 한도 M은 최대 8천이라 O(N×M) 80만 칸이면 충분하다. 고른 목록을 되짚기 위해 2차원 표를 쓴다. 영상이 없으면 (0, [])을 돌려준다. 한도가 0이면 메모리 0인 영상만 담긴다. 한도, 메모리, 우선도가 음수면 ValueError를 낸다. 이 코드는 1차원 표를 앞에서부터 갱신해 같은 영상을 두 번 담는 실수를 막는다.
+연결 약점 태그: 동적 계획법, 그리디 판단
+
+### 코드
+```python
+def pack_batch(items, limit):
+    """items=[(메모리, 우선도)]. 한도 안 최대 우선도 합과 고른 번호를 돌려준다."""
+    if limit < 0 or any(m < 0 or s < 0 for m, s in items):
+        raise ValueError("한도, 메모리, 우선도는 0 이상이어야 한다")
+    n = len(items)
+    dp = [[0] * (limit + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        mem, score = items[i - 1]
+        for cap in range(limit + 1):
+            dp[i][cap] = dp[i - 1][cap]  # i번째 영상을 넣지 않음
+            if mem <= cap:
+                dp[i][cap] = max(dp[i][cap], dp[i - 1][cap - mem] + score)
+    # 표를 거꾸로 따라가며 고른 영상을 찾는다
+    picked, cap = [], limit
+    for i in range(n, 0, -1):
+        if dp[i][cap] != dp[i - 1][cap]:
+            picked.append(i - 1)
+            cap -= items[i - 1][0]
+    return dp[n][limit], sorted(picked)
+
+
+if __name__ == "__main__":
+    imgs = [(600, 5), (300, 3), (300, 3), (400, 4)]
+    print(pack_batch(imgs, 1000))  # (10, [1, 2, 3])
+    print(pack_batch([], 1000))    # (0, [])
+    print(pack_batch([(0, 2), (500, 4)], 0))  # (2, [0])
+```
+
+## UNT-A06 결제 요청 서버 배분 (이진 탐색)
+<!--meta: doc=UNT-A06; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=주니어|시니어; ct_band=상; algo=bsearch; disclosure=public; related=PRJ-TKT-3|INC-TKT-04-P|PUB-02; stages=2차-->
+### 설명서
+줄서기는 오픈 직후 결제 요청을 1초 단위 묶음으로 나눠 기록한다. 이 묶음들을 순서를 지킨 채 K대 결제 서버에 연속 구간으로 나눠 맡긴다. 한 서버가 맡는 부하는 구간 안 요청 수의 합이다. 목표는 가장 바쁜 서버의 부하를 가장 작게 만드는 것이다. 출력은 그 최소 부하 값이다.
+답 X를 정하면 "최대 부하 X 이하로 K대 안에 나눌 수 있는가"는 앞에서부터 채우기로 O(N)에 확인된다. X가 커질수록 가능해지므로 답에 대해 이진 탐색을 쓴다. 탐색 범위는 가장 큰 묶음 값부터 전체 합까지다. 시간은 O(N log S)이고, N은 최대 10만, S는 최대 10^11이다. 파이썬 정수는 넘치지 않지만 다른 언어로 옮길 때는 64비트 정수가 필요하다. 서버 수 K가 0 이하면 나눌 수 없으므로 ValueError를 낸다. 묶음이 비어 있으면 0을 돌려준다. 이 코드는 하한을 0으로 잡아 한 묶음보다 작은 답을 내는 실수를 막는다.
+연결 약점 태그: 이분 탐색, 오버플로·정밀도
+
+### 코드
+```python
+def min_peak_load(loads, k):
+    """연속 구간 k개 이하로 나눌 때 최대 구간 합의 최솟값을 돌려준다."""
+    if k <= 0:
+        raise ValueError("서버 수 k는 1 이상이어야 한다")
+    if not loads:
+        return 0
+
+    def can_split(limit):
+        servers, current = 1, 0
+        for x in loads:
+            if current + x > limit:
+                servers += 1  # 새 서버에 맡긴다
+                current = 0
+            current += x
+        return servers <= k
+
+    lo, hi = max(loads), sum(loads)  # 하한은 가장 큰 묶음
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if can_split(mid):
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo
+
+
+if __name__ == "__main__":
+    print(min_peak_load([7, 2, 5, 10, 8], 2))  # 18
+    print(min_peak_load([1, 1, 1], 5))         # 1
+    print(min_peak_load([], 3))                # 0
+```
+
+## UNT-A07 연속 좌석 블록 찾기 (투 포인터/슬라이딩 윈도우)
+<!--meta: doc=UNT-A07; doc_type=unit_code; tier=0; topic=TKT; dept=BE|FE; level=주니어; ct_band=중; algo=twoptr; disclosure=public; related=PRJ-TKT-3|PUB-02|INC-TKT-02-P; stages=2차-->
+### 설명서
+줄서기 좌석 지도에는 "옆자리 K석 자동 찾기" 버튼이 있다. 한 줄의 좌석 상태는 문자열로 오며, `.`은 빈 좌석, `X`는 판매나 선점된 좌석, `|`는 통로다. 통로를 사이에 둔 좌석은 붙어 있지 않다고 본다. 출력은 빈 좌석 K석이 연속인 가장 왼쪽 블록의 시작 번호이고, 없으면 -1이다.
+왼쪽 포인터와 오른쪽 포인터로 빈 좌석만 담는 창을 유지한다. 오른쪽이 막힌 칸을 만나면 왼쪽을 그 다음 칸으로 옮긴다. 각 칸을 한 번씩만 보므로 O(N)이고, 한 줄은 최대 2천 석이다. 매 위치마다 K칸을 다시 세는 방식은 O(N×K)라서 큰 공연장에서 느리다. K가 0 이하이거나 줄 길이보다 크면 -1을 돌려준다. 이 코드는 통로를 빈 좌석으로 세는 실수와 창 길이를 하나 덜 세는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def find_block(row, k):
+    """빈 좌석 k석이 연속인 가장 왼쪽 시작 번호, 없으면 -1."""
+    if k <= 0 or k > len(row):
+        return -1
+    left = 0
+    for right, seat in enumerate(row):
+        if seat != ".":
+            left = right + 1  # 막힌 칸 다음부터 창을 다시 시작
+            continue
+        if right - left + 1 == k:
+            return left
+    return -1
+
+
+if __name__ == "__main__":
+    print(find_block("..X...|..", 3))  # 3
+    print(find_block("..|..", 3))      # -1
+    print(find_block("....", 0))       # -1
+```
+
+## UNT-A08 판독 대기 목록 정렬 (우선순위 큐/힙)
+<!--meta: doc=UNT-A08; doc_type=unit_code; tier=0; topic=MED; dept=BE; level=주니어; ct_band=중; algo=heap; disclosure=public; related=PRJ-MED-3|INC-MED-05-P|INC-MED-01-P; stages=2차-->
+### 설명서
+루미스캔은 AI 분석이 끝난 영상을 전문의 판독 대기 목록에 올린다. 기흉처럼 급한 소견이 의심되면 긴급도가 높게 붙는다. 영상은 계속 들어오고, 전문의가 "다음"을 누를 때마다 한 건을 꺼낸다. 순서는 긴급도가 높은 순, 같으면 먼저 들어온 순이다. 입력은 ("add", 영상ID, 긴급도)와 ("next",) 이벤트 목록이고, 출력은 꺼낸 영상ID 목록이다.
+넣기와 꺼내기가 섞여 계속 일어나므로 매번 전체를 정렬하지 않고 힙을 쓴다. 한 번에 O(log N)이고, 하루 이벤트는 최대 20만 건이다. 파이썬 heapq는 최소 힙이라 긴급도에 음수를 붙인다. 같은 긴급도에서 도착 순서를 지키려고 증가하는 일련번호를 둘째 키로 넣는다. 대기 목록이 비었는데 "next"가 오면 None을 기록한다. 이 코드는 동률에서 영상ID 문자열로 비교해 도착 순서가 깨지는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 예외 입력 처리
+
+### 코드
+```python
+import heapq
+from itertools import count
+
+
+def run_worklist(events):
+    """판독 대기 이벤트를 처리하고 꺼낸 영상ID 목록을 돌려준다."""
+    heap, seq, popped = [], count(), []
+    for ev in events:
+        if ev[0] == "add":
+            _, study_id, urgency = ev
+            # 긴급도 높은 순, 같으면 도착 순 (일련번호)
+            heapq.heappush(heap, (-urgency, next(seq), study_id))
+        elif ev[0] == "next":
+            popped.append(heapq.heappop(heap)[2] if heap else None)
+    return popped
+
+
+if __name__ == "__main__":
+    evs = [("add", "S1", 1), ("add", "S2", 3), ("add", "S3", 3),
+           ("next",), ("add", "S4", 5), ("next",), ("next",),
+           ("next",), ("next",)]
+    print(run_worklist(evs))  # ['S2', 'S4', 'S3', 'S1', None]
+```
+
+## UNT-A09 결제 재시도 중복 막기 (해시)
+<!--meta: doc=UNT-A09; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=신입|주니어; ct_band=하; algo=hash; disclosure=public; related=PRJ-TKT-3|INC-TKT-08-P|PUB-02; stages=2차-->
+### 설명서
+줄서기 결제 화면은 응답이 늦으면 같은 결제를 다시 보낸다. 요청마다 멱등 키가 붙어 있고, 같은 키는 한 번만 결제해야 한다. 입력은 (멱등 키, 금액) 요청 목록이다. 처음 본 키는 결제하고, 이미 본 키는 처음 결과를 그대로 돌려준다. 같은 키인데 금액이 다르면 위조나 버그로 보고 "거절"로 처리한다. 출력은 요청마다 "결제", "중복", "거절" 중 하나다.
+키를 이미 봤는지 빠르게 찾아야 하므로 딕셔너리를 쓴다. 조회와 저장이 평균 O(1)이라 전체 O(N)이고, 오픈 직후 초당 2천 건도 처리한다. 목록에서 매번 찾으면 O(N^2)이 되어 요청이 몰릴 때 느려진다. 키가 빈 문자열이거나 None이면 멱등 처리가 불가능하므로 "거절"한다. 이 코드는 금액이 다른 재요청을 중복으로 통과시키는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 예외 입력 처리
+
+### 코드
+```python
+def process_payments(requests):
+    """멱등 키 기준으로 결제 요청을 처리하고 결과 목록을 돌려준다."""
+    seen = {}  # 멱등 키 -> 처음 금액
+    results = []
+    for key, amount in requests:
+        if not key:
+            results.append("거절")  # 키가 없으면 멱등 처리 불가
+        elif key not in seen:
+            seen[key] = amount
+            results.append("결제")
+        elif seen[key] == amount:
+            results.append("중복")
+        else:
+            results.append("거절")  # 같은 키, 다른 금액
+    return results
+
+
+if __name__ == "__main__":
+    reqs = [("k1", 77000), ("k2", 99000), ("k1", 77000),
+            ("k1", 1000), ("", 5000)]
+    print(process_payments(reqs))  # ['결제', '결제', '중복', '거절', '거절']
+```
+
+## UNT-A10 격자 경로 계획 (최단 경로(다익스트라))
+<!--meta: doc=UNT-A10; doc_type=unit_code; tier=0; topic=DRN; dept=BE; level=주니어|시니어; ct_band=상; algo=shortest; disclosure=public; related=PRJ-DRN-3|INC-DRN-08-P|PUB-06; stages=2차-->
+### 설명서
+스카이패스 경로 계획 서비스는 시설 격자 지도 위에서 출발 칸부터 목표 칸까지 비행 경로를 짠다. 각 칸에는 통과 비용이 정수로 적혀 있다. 좁은 통로나 사람이 많은 구역은 비용이 크고, 0은 들어갈 수 없는 칸이다. 상하좌우로만 움직이며, 경로 비용은 들어간 칸들의 비용 합이다. 출력은 최소 비용이고, 갈 수 없으면 -1이다.
+칸마다 비용이 달라 BFS로는 최단을 보장하지 못하므로 다익스트라를 쓴다. 비용이 모두 양수라 음수 간선 문제는 없다. 칸 수 V가 최대 25만일 때 힙을 써서 O(V log V)다. 힙에서 꺼낸 값이 이미 기록한 거리보다 크면 오래된 항목이라 건너뛴다. 출발 칸이 막혀 있으면 바로 -1을 돌려주고, 출발과 목표가 같으면 0이다. 이 코드는 출발 칸 비용을 합에 넣는 실수와 오래된 힙 항목을 다시 펼치는 실수를 막는다.
+연결 약점 태그: 최단 경로, 시간 복잡도
+
+### 코드
+```python
+import heapq
+
+
+def plan_route(cost, start, goal):
+    """통과 비용 격자에서 start→goal 최소 비용, 불가능하면 -1."""
+    h, w = len(cost), len(cost[0])
+    sr, sc = start
+    if cost[sr][sc] == 0 or cost[goal[0]][goal[1]] == 0:
+        return -1
+    dist = [[float("inf")] * w for _ in range(h)]
+    dist[sr][sc] = 0  # 출발 칸 비용은 넣지 않는다
+    heap = [(0, sr, sc)]
+    while heap:
+        d, r, c = heapq.heappop(heap)
+        if d > dist[r][c]:
+            continue  # 오래된 항목
+        if (r, c) == goal:
+            return d
+        for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+            if 0 <= nr < h and 0 <= nc < w and cost[nr][nc] > 0:
+                nd = d + cost[nr][nc]
+                if nd < dist[nr][nc]:
+                    dist[nr][nc] = nd
+                    heapq.heappush(heap, (nd, nr, nc))
+    return -1
+
+
+if __name__ == "__main__":
+    grid = [[1, 9, 1], [1, 0, 1], [1, 1, 1]]
+    print(plan_route(grid, (0, 0), (0, 2)))  # 6
+    print(plan_route([[1, 0, 1]], (0, 0), (0, 2)))  # -1
+```
+
+## UNT-A11 점검 구역 묶기 (Union Find)
+<!--meta: doc=UNT-A11; doc_type=unit_code; tier=0; topic=DRN; dept=BE; level=주니어; ct_band=중; algo=unionfind; disclosure=public; related=PRJ-DRN-3|PUB-06|INC-DRN-08-P; stages=2차-->
+### 설명서
+스카이패스는 시설을 여러 점검 구역으로 나눠 관리한다. 두 구역 사이에 드론이 지날 수 있는 통로가 있으면 한 번의 비행으로 함께 점검할 수 있다. 시설 관리자는 통로 정보를 하나씩 추가 입력한다. 서버는 통로가 추가될 때마다 비행 묶음 개수를 다시 알려 줘야 한다. 입력은 구역 수 N과 (구역 a, 구역 b) 통로 목록이고, 출력은 통로를 하나씩 더할 때마다의 묶음 개수 목록이다.
+간선이 계속 추가되고 연결 여부만 알면 되므로 Union Find를 쓴다. 매번 BFS를 다시 돌리면 O(E×(N+E))지만, 경로 압축과 크기 기준 합치기를 쓰면 거의 O(E)다. N은 최대 10만, 통로는 최대 20만 개다. 이미 같은 묶음인 두 구역 사이 통로는 개수를 줄이지 않는다. 자기 자신으로 가는 통로도 오류 없이 무시한다. 이 코드는 대표를 찾지 않고 부모끼리 바로 합쳐 묶음이 어긋나는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 그래프 탐색
+
+### 코드
+```python
+def count_groups(n, passages):
+    """통로를 하나씩 더할 때마다 남은 비행 묶음 개수를 돌려준다."""
+    parent = list(range(n))
+    size = [1] * n
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]  # 경로 압축
+            x = parent[x]
+        return x
+
+    groups, history = n, []
+    for a, b in passages:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            if size[ra] < size[rb]:
+                ra, rb = rb, ra
+            parent[rb] = ra  # 작은 쪽을 큰 쪽 아래로
+            size[ra] += size[rb]
+            groups -= 1
+        history.append(groups)
+    return history
+
+
+if __name__ == "__main__":
+    print(count_groups(5, [(0, 1), (1, 2), (0, 2), (3, 3), (3, 4)]))
+    # [4, 3, 3, 3, 2]
+```
+
+## UNT-A12 대기열 입장 순서 정하기 (정렬)
+<!--meta: doc=UNT-A12; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=신입|주니어; ct_band=하; algo=sort; disclosure=public; related=PRJ-TKT-3|INC-TKT-10-P|INC-TKT-01-P|PUB-01; stages=2차-->
+### 설명서
+줄서기 대기열은 평소 Redis 정렬된 집합으로 순서를 관리한다. 장애 복구나 점검 때는 저장된 접속 기록으로 입장 순서를 다시 계산한다. 입력은 (사용자ID, 진입 시각 밀리초, 차단 여부) 목록이다. 차단된 사용자는 빼고, 같은 사용자가 여러 번 들어왔으면 가장 이른 진입 시각 하나만 쓴다. 순서는 진입 시각이 빠른 순이고, 같으면 사용자ID 사전 순이다. 출력은 앞에서 K명의 사용자ID 목록이다.
+조건이 정해진 순서 매기기라서 정렬을 쓴다. 중복을 먼저 줄인 뒤 (시각, ID) 키로 한 번 정렬하므로 O(N log N)이고, N은 최대 50만 건이다. 동률 기준을 키에 넣어야 실행할 때마다 같은 결과가 나온다. 입력이 비거나 K가 0이면 빈 목록이다. 이 코드는 재접속 기록을 따로 세어 한 사람이 두 자리를 차지하는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 입출력 처리
+
+### 코드
+```python
+def admission_order(records, k):
+    """차단 제외, 사용자별 최초 진입 기준으로 앞 k명을 돌려준다."""
+    first_seen = {}
+    blocked = set()
+    for user, ts, is_blocked in records:
+        if is_blocked:
+            blocked.add(user)
+        if user not in first_seen or ts < first_seen[user]:
+            first_seen[user] = ts  # 재접속은 가장 이른 시각만
+    entries = [(ts, user) for user, ts in first_seen.items()
+               if user not in blocked]
+    entries.sort()  # 시각 오름차순, 같으면 ID 사전 순
+    return [user for _, user in entries[:max(k, 0)]]
+
+
+if __name__ == "__main__":
+    recs = [("u3", 1000, False), ("u1", 1000, False), ("u2", 900, True),
+            ("u3", 800, False), ("u4", 1200, False)]
+    print(admission_order(recs, 3))  # ['u3', 'u1', 'u4']
+    print(admission_order([], 3))    # []
+```
+
+## UNT-A13 증강 기법 조합 고르기 (백트래킹)
+<!--meta: doc=UNT-A13; doc_type=unit_code; tier=0; topic=MED; dept=AI; level=주니어|시니어; ct_band=상; algo=backtrack; disclosure=public; related=PRJ-MED-3|INC-MED-09-P|PUB-04; stages=2차-->
+### 설명서
+루미스캔 학습 파이프라인은 데이터 증강 기법을 조합해 쓴다. 기법마다 에폭당 추가 시간(분)과 검증에서 얻은 기대 점수가 있다. 함께 쓰면 안 되는 쌍도 있다. 크게 자르기와 큰 각도 회전을 같이 쓰면 폐 끝과 늑골 횡격막각이 잘려 기흉·흉수 소견이 사라지는 식이다. 좌우 반전은 심장이 오른쪽에 오는 해부학적으로 맞지 않는 영상을 만들어 처음부터 후보에서 뺀다. 입력은 기법 목록, 금지 쌍, 시간 예산이다. 출력은 예산 안에서 금지 쌍 없이 점수 합이 최대인 조합이다.
+기법은 최대 20개이고 금지 쌍 때문에 단순 배낭 표로 풀기 어렵다. 그래서 기법을 하나씩 넣거나 빼며 탐색하는 백트래킹을 쓴다. 시간 예산을 넘거나 금지 쌍이 생기면 그 가지를 바로 자른다. 최악은 O(2^N)이지만 가지치기로 실제 탐색 수는 훨씬 적다. 기법이 없으면 점수 0과 빈 조합을 돌려준다. 이 코드는 되돌아올 때 고른 목록에서 빼지 않아 조합이 섞이는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 구현 정확성
+
+### 코드
+```python
+def best_augments(augs, banned, budget):
+    """augs=[(이름, 분, 점수)]. 예산·금지 쌍을 지키는 최고 점수 조합."""
+    ban = {frozenset(p) for p in banned}
+    best = [0, []]
+    chosen = []
+
+    def dfs(i, used, score):
+        if score > best[0]:
+            best[0], best[1] = score, list(chosen)
+        for j in range(i, len(augs)):
+            name, minutes, gain = augs[j]
+            if used + minutes > budget:
+                continue  # 예산 초과 가지 자르기
+            if any(frozenset((name, c)) in ban for c in chosen):
+                continue  # 금지 쌍 가지 자르기
+            chosen.append(name)
+            dfs(j + 1, used + minutes, score + gain)
+            chosen.pop()  # 되돌리기
+
+    dfs(0, 0, 0)
+    return best[0], best[1]
+
+
+if __name__ == "__main__":
+    augs = [("crop", 2, 5), ("rotate20", 3, 4), ("contrast", 2, 3),
+            ("noise", 4, 4)]
+    print(best_augments(augs, [("crop", "rotate20")], 8))
+    # (12, ['crop', 'contrast', 'noise'])
+    print(best_augments([], [], 8))  # (0, [])
+```
+
+## UNT-A14 매크로 의심 요청 창 (누적 합)
+<!--meta: doc=UNT-A14; doc_type=unit_code; tier=0; topic=TKT; dept=DATA|BE; level=신입|주니어; ct_band=하; algo=prefix; disclosure=public; related=PRJ-TKT-3|INC-TKT-14-P; stages=2차-->
+### 설명서
+줄서기 데이터팀은 매크로 의심 계정을 고르는 첫 규칙으로 요청 밀도를 본다. 한 계정의 초 단위 요청 수 배열이 길이 T로 주어지며, 오픈 후 0초부터 T-1초까지에 해당한다. 길이 W초인 어떤 구간에서든 요청 합이 기준값 이상이면 의심 계정으로 표시한다. 출력은 의심 여부와 처음 기준을 넘은 구간의 시작 초다. 넘지 않으면 (False, -1)이다.
+구간 합을 매번 다시 더하면 O(T×W)다. 누적 합 배열을 한 번 만들면 어떤 구간 합도 빼기 한 번으로 구하므로 O(T)다. T는 최대 3600초, 계정은 수십만 개라서 이 차이가 크다. 누적 합 배열은 길이를 T+1로 두고 0을 앞에 넣어 경계 계산을 단순하게 한다. W가 T보다 길면 전체 합 하나로 판단한다. 배열이 비었거나 W가 0 이하면 (False, -1)이다. 이 코드는 구간 끝 번호를 하나 어긋나게 빼는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def flag_macro(counts, window, threshold):
+    """길이 window 구간 합이 threshold 이상인 첫 시작 초를 찾는다."""
+    if not counts or window <= 0:
+        return False, -1
+    prefix = [0] * (len(counts) + 1)  # prefix[i] = counts[:i] 합
+    for i, c in enumerate(counts):
+        prefix[i + 1] = prefix[i] + c
+    w = min(window, len(counts))
+    for start in range(len(counts) - w + 1):
+        if prefix[start + w] - prefix[start] >= threshold:
+            return True, start
+    return False, -1
+
+
+if __name__ == "__main__":
+    per_sec = [1, 0, 2, 9, 8, 7, 0, 1]
+    print(flag_macro(per_sec, 3, 20))  # (True, 3)
+    print(flag_macro(per_sec, 3, 30))  # (False, -1)
+    print(flag_macro([], 3, 1))        # (False, -1)
+```
+
+## UNT-A15 배포 작업 순서 정하기 (위상 정렬)
+<!--meta: doc=UNT-A15; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어; ct_band=중; algo=topo; disclosure=public; related=INC-MED-11-P|PUB-08|PUB-10; stages=2차-->
+### 설명서
+정돌테크 공통 배포 도구는 서비스 배포를 작은 작업으로 나눠 실행한다. 데이터베이스 변경은 서버 배포보다 먼저, 서버 배포는 화면 배포보다 먼저 끝나야 하는 식의 선후 관계가 있다. 입력은 작업 이름 목록과 (먼저 할 작업, 나중 할 작업) 쌍 목록이다. 출력은 모든 관계를 지키는 실행 순서다. 순환이 있으면 배포를 멈추고 None을 돌려준다.
+선후 관계 그래프에서 순서를 뽑는 문제라서 진입 차수 기반 위상 정렬을 쓴다. 들어오는 간선이 없는 작업부터 꺼내고, 꺼낸 작업이 가리키는 작업의 차수를 줄인다. 같은 시점에 여러 작업이 가능하면 이름 순으로 꺼내 결과를 항상 같게 만든다. 이를 위해 힙을 쓰며 O((V+E) log V)다. 작업은 최대 5천 개다. 꺼낸 작업 수가 전체보다 적으면 순환이다. 작업이 없으면 빈 목록을 돌려준다. 이름이 중복되거나 관계에 목록에 없는 작업이 나오면 ValueError를 낸다. 이 코드는 순환을 놓치고 일부 작업만 배포하는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 예외 입력 처리
+
+### 코드
+```python
+import heapq
+
+
+def deploy_order(tasks, deps):
+    """선후 관계를 지키는 실행 순서. 순환이 있으면 None."""
+    if len(set(tasks)) != len(tasks):
+        raise ValueError("작업 이름이 중복됨")
+    indeg = {t: 0 for t in tasks}
+    nxt = {t: [] for t in tasks}
+    for before, after in deps:
+        if before not in indeg or after not in indeg:
+            raise ValueError(f"모르는 작업: {before} -> {after}")
+        nxt[before].append(after)
+        indeg[after] += 1
+    ready = [t for t in tasks if indeg[t] == 0]
+    heapq.heapify(ready)  # 같은 시점이면 이름 순
+    order = []
+    while ready:
+        t = heapq.heappop(ready)
+        order.append(t)
+        for u in nxt[t]:
+            indeg[u] -= 1
+            if indeg[u] == 0:
+                heapq.heappush(ready, u)
+    return order if len(order) == len(tasks) else None  # 순환 검사
+
+
+if __name__ == "__main__":
+    tasks = ["db", "api", "web", "cache"]
+    deps = [("db", "api"), ("api", "web"), ("cache", "api")]
+    print(deploy_order(tasks, deps))  # ['cache', 'db', 'api', 'web']
+    print(deploy_order(["a", "b"], [("a", "b"), ("b", "a")]))  # None
+```
+
+## UNT-A16 소견 불일치 집계 (비트마스킹)
+<!--meta: doc=UNT-A16; doc_type=unit_code; tier=0; topic=MED; dept=AI|BE; level=주니어; ct_band=중; algo=bitmask; disclosure=public; related=PRJ-MED-3|INC-MED-04-P|PUB-05; stages=2차-->
+### 설명서
+루미스캔은 이상 소견 5종(결절, 폐렴성 음영, 기흉, 흉수, 심비대)을 분류한다. 품질 점검에서는 AI 결과와 전문의 최종 판독을 영상마다 비교한다. 각 결과는 0~31 정수로 저장되며, 비트 0부터 4가 소견 5종의 유무다. 입력은 (AI 값, 전문의 값) 쌍 목록이다. 출력은 소견별로 AI만 표시한 건수(과검출)와 전문의만 표시한 건수(놓침)다.
+소견이 5개뿐이라 집합 대신 비트 연산이 가볍고 빠르다. `ai & ~doc`는 과검출, `doc & ~ai`는 놓침을 한 번에 구한다. 영상 수가 N이면 O(5N)이고, 하루 최대 3만 건이다. 저장 오류로 0~31 밖 값이 들어오면 그 쌍은 건너뛰고 건너뛴 수를 함께 돌려준다. 빈 목록이면 모든 건수가 0이다. 이 코드는 비트 번호와 소견 이름을 다른 순서로 대응시키는 실수, 파이썬 음수 비트 연산에서 범위 밖 비트가 섞이는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+FINDINGS = ["결절", "폐렴성 음영", "기흉", "흉수", "심비대"]  # 비트 0~4
+FULL = (1 << len(FINDINGS)) - 1  # 0b11111
+
+
+def mismatch_report(pairs):
+    """소견별 과검출·놓침 건수와 건너뛴 쌍 수를 돌려준다."""
+    over = [0] * len(FINDINGS)
+    miss = [0] * len(FINDINGS)
+    skipped = 0
+    for ai, doc in pairs:
+        if not (0 <= ai <= FULL and 0 <= doc <= FULL):
+            skipped += 1  # 범위 밖 값은 건너뛴다
+            continue
+        only_ai = ai & ~doc & FULL
+        only_doc = doc & ~ai & FULL
+        for bit in range(len(FINDINGS)):
+            over[bit] += (only_ai >> bit) & 1
+            miss[bit] += (only_doc >> bit) & 1
+    return {"과검출": dict(zip(FINDINGS, over)),
+            "놓침": dict(zip(FINDINGS, miss)), "건너뜀": skipped}
+
+
+if __name__ == "__main__":
+    data = [(0b00101, 0b00100), (0b00000, 0b10000), (40, 1)]
+    print(mismatch_report(data))
+    # 과검출: 결절 1, 놓침: 심비대 1, 건너뜀 1
+```
+
+## UNT-A17 입장 게이트 단말 상태 전이 (구현/시뮬레이션)
+<!--meta: doc=UNT-A17; doc_type=unit_code; tier=0; topic=TKT; dept=EMB|BE; level=신입|주니어; ct_band=하; algo=impl; disclosure=public; related=PRJ-TKT-3|INC-TKT-06-P|INC-TKT-16-P|PUB-03; stages=2차-->
+### 설명서
+줄서기 공연장 입장 게이트 단말은 대기, 확인, 통과, 거절 네 상태를 오간다. 대기에서 티켓을 읽으면 확인으로 가고, 확인에서 서버가 승인하면 통과, 거부하면 거절이 된다. 통과나 거절 뒤에 리셋 신호가 오면 다시 대기로 돌아간다. 입력은 이벤트 목록이고, 출력은 최종 상태와 무시한 이벤트 수다.
+따로 고를 알고리즘은 없고 상태와 이벤트의 표를 그대로 코드로 옮기는 구현 문제다. 허용된 (상태, 이벤트) 쌍만 표에 두고, 표에 없는 쌍은 상태를 바꾸지 않고 무시한 수에 더한다. 이벤트가 N개면 O(N)이고 하루 최대 5만 건이다. 이벤트가 비면 대기 상태와 0을 돌려준다. if 문을 여러 겹 쌓으면 빠진 쌍이 생기기 쉬워 표 방식을 골랐다. 이 코드는 확인 단계를 건너뛰고 대기에서 바로 통과로 가는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+TRANSITIONS = {
+    ("대기", "scan"): "확인",
+    ("확인", "approve"): "통과",
+    ("확인", "deny"): "거절",
+    ("통과", "reset"): "대기",
+    ("거절", "reset"): "대기",
+}
+
+
+def run_gate(events):
+    """게이트 이벤트를 처리하고 (최종 상태, 무시한 이벤트 수)를 돌려준다."""
+    state, ignored = "대기", 0
+    for ev in events:
+        nxt = TRANSITIONS.get((state, ev))
+        if nxt is None:
+            ignored += 1  # 표에 없는 전이는 상태를 바꾸지 않는다
+            continue
+        state = nxt
+    return state, ignored
+
+
+if __name__ == "__main__":
+    print(run_gate(["scan", "approve", "reset", "scan", "deny"]))  # ('거절', 0)
+    print(run_gate(["approve", "scan", "scan"]))  # ('확인', 2)
+    print(run_gate([]))  # ('대기', 0)
+```
+
+## UNT-A18 정산 파일 날짜 정규화 (구현/시뮬레이션)
+<!--meta: doc=UNT-A18; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=신입|주니어; ct_band=하; algo=impl; disclosure=public; related=PRJ-TKT-3|INC-TKT-12-P|PUB-07; stages=2차-->
+### 설명서
+데이터팀은 줄서기 판매처마다 형식이 다른 정산 파일을 받는다. 날짜 칸은 "2026-03-07", "2026/03/07", "20260307"처럼 제각각이다. 허용 형식 목록에 맞는 날짜는 YYYY-MM-DD로 바꾸고, 어느 형식에도 맞지 않는 행은 자동으로 고치지 않고 확인 목록에 행 번호와 원래 값을 남긴다. 출력은 정규화된 행 목록과 확인 목록이다.
+따로 고를 알고리즘은 없고 허용 형식을 순서대로 시도하는 구현 문제다. 행이 N개, 형식이 F개면 O(N×F)이고 파일 하나는 최대 20만 행이다. 형식을 추측해 아무 값이나 넣으면 집계에서 조용히 틀린 날짜가 섞이므로 실패는 반드시 따로 모은다. 빈 칸과 공백만 있는 값도 실패로 본다. 입력이 비면 두 목록 모두 비어 있다. 이 코드는 달이 13인 값처럼 형식은 맞아도 없는 날짜를 통과시키는 실수를 막는다.
+연결 약점 태그: 예외 입력 처리, 입출력 처리
+
+### 코드
+```python
+from datetime import datetime
+
+ALLOWED = ["%Y-%m-%d", "%Y/%m/%d", "%Y%m%d"]
+
+
+def normalize_dates(rows):
+    """rows=[(행 번호, 날짜 문자열)]. (정규화 행, 확인 목록)을 돌려준다."""
+    ok, review = [], []
+    for line_no, raw in rows:
+        value = (raw or "").strip()
+        parsed = None
+        for fmt in ALLOWED:
+            try:
+                parsed = datetime.strptime(value, fmt)  # 없는 날짜도 여기서 실패
+                break
+            except ValueError:
+                continue
+        if parsed is None:
+            review.append((line_no, raw))  # 고치지 않고 확인 목록으로
+        else:
+            ok.append((line_no, parsed.strftime("%Y-%m-%d")))
+    return ok, review
+
+
+if __name__ == "__main__":
+    rows = [(1, "2026-03-07"), (2, "2026/03/08"), (3, "20260309"),
+            (4, "2026-13-01"), (5, "  ")]
+    print(normalize_dates(rows))
+    # ([(1, '2026-03-07'), (2, '2026-03-08'), (3, '2026-03-09')], [(4, '2026-13-01'), (5, '  ')])
+    print(normalize_dates([]))  # ([], [])
+```
+
+## UNT-A19 장애 영향 범위 찾기 (DFS/BFS)
+<!--meta: doc=UNT-A19; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어; ct_band=중; algo=bfsdfs; disclosure=public; related=PUB-10|INC-MED-11-P; stages=2차-->
+### 설명서
+운영 관제 화면은 한 서비스에 장애가 나면 그 서비스에 기대는 다른 서비스를 함께 표시한다. 입력은 (호출하는 서비스, 호출받는 서비스) 의존 목록과 장애가 난 서비스 이름이다. 장애 서비스를 직접 또는 간접으로 호출하는 서비스가 모두 영향 범위다. 출력은 영향받는 서비스 이름을 사전 순으로 정렬한 목록이며 장애 서비스 자신은 뺀다.
+호출 방향을 뒤집은 그래프에서 장애 서비스부터 BFS를 하면 된다. 의존 관계에는 순환이 있을 수 있어 방문 집합 없이 돌면 끝나지 않는다. 서비스 수 V, 의존 수 E가 각각 최대 2만, 10만이라 O(V+E)면 충분하다. 장애 서비스가 목록에 없거나 아무도 호출하지 않으면 빈 목록이다. 매 서비스마다 전체 의존 목록을 다시 훑으면 O(V×E)로 느려진다. 이 코드는 호출 방향을 반대로 따라가 영향받지 않는 하위 서비스를 표시하는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 자료구조 선택
+
+### 코드
+```python
+from collections import defaultdict, deque
+
+
+def impact_scope(deps, failed):
+    """failed 서비스를 직간접으로 호출하는 서비스를 정렬해 돌려준다."""
+    callers = defaultdict(list)  # 호출받는 쪽 -> 호출하는 쪽 (방향 뒤집기)
+    for caller, callee in deps:
+        callers[callee].append(caller)
+    seen = {failed}
+    q = deque([failed])
+    while q:
+        cur = q.popleft()
+        for up in callers[cur]:
+            if up not in seen:  # 순환이 있어도 한 번만 방문
+                seen.add(up)
+                q.append(up)
+    seen.discard(failed)
+    return sorted(seen)
+
+
+if __name__ == "__main__":
+    deps = [("web", "api"), ("api", "auth"), ("batch", "auth"),
+            ("auth", "db"), ("api", "web"), ("report", "cache")]
+    print(impact_scope(deps, "auth"))  # ['api', 'batch', 'web']
+    print(impact_scope(deps, "none"))  # []
+```
+
+## UNT-A20 빈 좌석 구역 크기 (DFS/BFS)
+<!--meta: doc=UNT-A20; doc_type=unit_code; tier=0; topic=TKT; dept=FE|BE; level=신입|주니어; ct_band=중; algo=bfsdfs; disclosure=public; related=PRJ-TKT-3|PUB-02|INC-TKT-03-P; stages=2차-->
+### 설명서
+줄서기 좌석 배치도 화면은 단체 예매 고객에게 붙어 있는 빈 좌석 구역을 크기순으로 보여 준다. 배치도는 문자열 목록이며 `.`은 빈 좌석, `X`는 판매된 좌석, `=`는 좌석 사이를 잇는 통로 칸이다. 빈 좌석과 통로는 상하좌우로 이어지면 같은 구역이지만 구역 크기는 빈 좌석 수만 센다. 출력은 빈 좌석이 하나 이상인 구역의 크기를 큰 순서로 정렬한 목록이다.
+이어진 칸을 묶는 연결 요소 문제라서 큐 기반 BFS를 쓴다. 칸 수가 H×W이고 최대 300×300이라 O(H×W)이며, 재귀 DFS는 깊이 한도를 넘을 수 있다. 통로 칸은 탐색에는 넣되 크기에는 더하지 않는다. 통로만 있는 구역은 결과에서 뺀다. 빈 배치도는 빈 목록이다. 이 코드는 통로 칸까지 좌석 수로 세는 실수와 판매된 좌석을 건너 구역을 잇는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 경계값 처리
+
+### 코드
+```python
+from collections import deque
+
+
+def empty_blocks(layout):
+    """빈 좌석('.')과 통로('=')로 이어진 구역의 빈 좌석 수를 큰 순서로 돌려준다."""
+    if not layout or not layout[0]:
+        return []
+    h, w = len(layout), len(layout[0])
+    seen = [[False] * w for _ in range(h)]
+    sizes = []
+    for sr in range(h):
+        for sc in range(w):
+            if seen[sr][sc] or layout[sr][sc] not in ".=":
+                continue
+            seen[sr][sc] = True
+            q, seats = deque([(sr, sc)]), 0
+            while q:
+                r, c = q.popleft()
+                if layout[r][c] == ".":
+                    seats += 1  # 통로 칸은 크기에 넣지 않는다
+                for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                    if 0 <= nr < h and 0 <= nc < w and not seen[nr][nc] \
+                            and layout[nr][nc] in ".=":
+                        seen[nr][nc] = True
+                        q.append((nr, nc))
+            if seats > 0:
+                sizes.append(seats)
+    return sorted(sizes, reverse=True)
+
+
+if __name__ == "__main__":
+    layout = ["..X..", "X=X.X", "XXX==", "..XX."]
+    print(empty_blocks(layout))  # [4, 2, 2]
+    print(empty_blocks([]))      # []
+```
+
+## UNT-A21 테스트 설정 최소 조합 (완전탐색)
+<!--meta: doc=UNT-A21; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어|시니어; ct_band=중; algo=brute; disclosure=public; related=PUB-08|INC-DRN-01-P; stages=2차-->
+### 설명서
+회귀 시험 자동화는 배포 전에 필수 조건(브라우저, 언어, 결제 수단 등)을 모두 한 번 이상 시험해야 한다. 미리 만든 테스트 설정 후보마다 덮는 조건 집합이 있다. 목표는 모든 필수 조건을 덮는 가장 적은 수의 설정 조합을 고르는 것이다. 개수가 같으면 후보 번호 목록이 사전 순으로 앞선 조합을 고른다. 출력은 고른 번호 목록이고, 덮을 수 없으면 None이다.
+후보가 최대 15개라 모든 부분집합 2^15 = 32768개를 작은 크기부터 살펴도 충분하다. 크기 k마다 조합을 번호 순으로 만들므로 처음 찾은 조합이 답이다. 시간은 O(2^N × N)이다. 많이 덮는 후보부터 고르는 그리디는 개수가 최소라는 보장이 없어 쓰지 않는다. 필수 조건이 비어 있으면 빈 목록을 돌려준다. 이 코드는 그리디로 고른 조합을 최소라고 믿는 실수, 덮지 못하는 경우를 빈 목록으로 돌려주는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 예외 입력 처리
+
+### 코드
+```python
+from itertools import combinations
+
+
+def min_test_set(candidates, required):
+    """candidates=[조건 집합]. required를 모두 덮는 최소 번호 조합, 없으면 None."""
+    need = set(required)
+    if not need:
+        return []
+    for k in range(1, len(candidates) + 1):
+        for combo in combinations(range(len(candidates)), k):  # 번호 순으로 생성
+            covered = set()
+            for i in combo:
+                covered |= set(candidates[i])
+            if need <= covered:
+                return list(combo)
+    return None  # 모든 후보를 합쳐도 못 덮음
+
+
+if __name__ == "__main__":
+    cands = [{"chrome", "ko"}, {"safari", "en"}, {"chrome", "card"},
+             {"safari", "ko", "card"}, {"en"}]
+    print(min_test_set(cands, ["chrome", "safari", "ko", "en", "card"]))  # [0, 1, 2]
+    print(min_test_set(cands, ["firefox"]))  # None
+    print(min_test_set(cands, []))  # []
+```
+
+## UNT-A22 판독 근무 배정 (완전탐색)
+<!--meta: doc=UNT-A22; doc_type=unit_code; tier=0; topic=MED; dept=BE|AI; level=주니어; ct_band=중; algo=brute; disclosure=public; related=PRJ-MED-3|PUB-05; stages=2차-->
+### 설명서
+루미스캔을 쓰는 판독실은 하루를 여러 시간대로 나누고 시간대마다 최소 판독의 수를 정한다. 판독의마다 일할 수 있는 시간대 집합과 하루 비용이 있다. 목표는 모든 시간대의 최소 인원을 채우면서 비용 합이 가장 작은 판독의 조합을 고르는 것이다. 출력은 최소 비용과 고른 판독의 번호 목록이고, 채울 수 없으면 None이다.
+판독의는 최대 8명이라 2^8 = 256가지 조합을 모두 확인해도 된다. 조합마다 시간대별 인원을 세어 조건을 보므로 O(2^N × N × T)이고 시간대 T는 최대 24다. 비용이 싼 순으로 뽑는 그리디는 특정 시간대를 비워 둘 수 있다. 비용이 같으면 사람 수가 적은 조합, 그래도 같으면 번호 목록이 앞선 조합을 고른다. 판독의 목록이 비면 None이다. 이 코드는 한 판독의를 같은 시간대에 두 번 세는 실수와 인원이 모자란 조합을 통과시키는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 시간 복잡도
+
+### 코드
+```python
+def assign_readers(readers, need):
+    """readers=[(시간대 집합, 비용)], need={시간대: 최소 인원}. (비용, 번호) 또는 None."""
+    best = None
+    n = len(readers)
+    for mask in range(1 << n):
+        picked = [i for i in range(n) if mask >> i & 1]
+        ok = True
+        for slot, count in need.items():
+            have = sum(1 for i in picked if slot in readers[i][0])
+            if have < count:
+                ok = False
+                break
+        if not ok:
+            continue
+        cost = sum(readers[i][1] for i in picked)
+        key = (cost, len(picked), picked)  # 비용, 인원, 번호 순으로 비교
+        if best is None or key < best:
+            best = key
+    return None if best is None else (best[0], best[2])
+
+
+if __name__ == "__main__":
+    readers = [({"am", "pm"}, 30), ({"am"}, 10), ({"pm"}, 12), ({"night"}, 20)]
+    need = {"am": 1, "pm": 1, "night": 1}
+    print(assign_readers(readers, need))  # (42, [1, 2, 3])
+    print(assign_readers([], need))       # None
+```
+
+## UNT-A23 알림 점검 시각 묶기 (그리디)
+<!--meta: doc=UNT-A23; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어; ct_band=중; algo=greedy; disclosure=public; related=INC-DRN-06-P|INC-MED-11-P|PUB-10; stages=2차-->
+### 설명서
+운영 경보는 같은 원인으로 짧은 시간에 쏟아지는 알림을 묶어 담당자에게 한 번에 보낸다. 알림마다 유효 구간(시작 초, 끝 초)이 있고, 점검 시각 t에 보내면 시작 ≤ t ≤ 끝인 알림이 모두 처리된다. 목표는 모든 알림을 처리하는 가장 적은 점검 시각을 고르는 것이다. 출력은 고른 점검 시각 목록이다.
+끝 초가 빠른 알림부터 보고, 아직 처리되지 않았으면 그 끝 초에 점검을 잡는 그리디를 쓴다. 가장 이르게 끝나는 알림은 어차피 그 끝 전에 처리해야 하므로 끝 초에 잡는 것이 뒤 알림을 가장 많이 덮는다. 시작 초 순으로 잡으면 점검이 늘어난다. 정렬 때문에 O(N log N)이고 N은 하루 최대 10만 건이다. 빈 목록은 빈 목록이다. 끝과 시작이 같은 초면 같은 점검으로 처리한다. 이 코드는 점검 시각을 구간 시작에 잡아 뒤 알림을 놓치는 실수를 막는다.
+연결 약점 태그: 그리디 판단, 경계값 처리
+
+### 코드
+```python
+def pick_check_times(alerts):
+    """alerts=[(시작 초, 끝 초)]. 모든 알림을 덮는 최소 점검 시각 목록."""
+    times = []
+    last = None
+    for start, end in sorted(alerts, key=lambda a: a[1]):  # 끝 초가 빠른 순
+        if last is not None and start <= last:
+            continue  # 이미 마지막 점검에서 처리됨 (경계 포함)
+        last = end  # 끝 초에 점검을 잡는다
+        times.append(end)
+    return times
+
+
+if __name__ == "__main__":
+    alerts = [(1, 4), (2, 6), (5, 7), (7, 9), (10, 12)]
+    print(pick_check_times(alerts))  # [4, 7, 12]
+    print(pick_check_times([]))      # []
+```
+
+## UNT-A24 추론 작업 마감 맞추기 (그리디)
+<!--meta: doc=UNT-A24; doc_type=unit_code; tier=0; topic=MED; dept=BE|AI; level=신입|주니어; ct_band=하; algo=greedy; disclosure=public; related=PRJ-MED-3|INC-MED-01-P|PUB-04; stages=2차-->
+### 설명서
+루미스캔 추론 서버의 GPU 한 대는 영상 한 건을 정확히 1분에 분석한다. 병원은 영상마다 결과가 필요한 마감 분을 붙여 보낸다. 0분부터 시작해 한 번에 한 건씩 처리할 때, 마감 안에 끝낼 수 있는 영상 수를 가장 많게 하고 싶다. 출력은 처리할 영상 번호를 처리 순서대로 담은 목록이다.
+작업 시간이 모두 1분으로 같으므로 마감이 이른 순으로 정렬한 뒤, 지금까지 고른 수보다 마감이 크면 고르는 그리디로 최적이 된다. 마감이 이른 작업을 먼저 해야 늦은 작업의 여유가 남기 때문이다. 들어온 순서대로 처리하면 급한 영상이 밀린다. 정렬 때문에 O(N log N)이고 N은 최대 5만 건이다. 마감이 0 이하인 영상은 끝낼 수 없어 건너뛴다. 마감이 같으면 번호가 작은 영상을 먼저 본다. 빈 목록은 빈 목록이다. 이 코드는 마감과 같은 분에 끝나는 작업을 실패로 세는 실수를 막는다.
+연결 약점 태그: 그리디 판단, 경계값 처리
+
+### 코드
+```python
+def schedule_jobs(deadlines):
+    """deadlines[i]=영상 i의 마감 분. 마감 안에 끝낼 영상 번호를 처리 순서로."""
+    order = sorted(range(len(deadlines)), key=lambda i: (deadlines[i], i))
+    done = []
+    for i in order:
+        # 지금까지 len(done)분을 썼으니 이 작업은 len(done)+1분에 끝난다
+        if len(done) + 1 <= deadlines[i]:  # 마감과 같은 분에 끝나도 성공
+            done.append(i)
+    return done
+
+
+if __name__ == "__main__":
+    print(schedule_jobs([2, 1, 2, 1, 3]))  # [1, 0, 4]
+    print(schedule_jobs([0, -1]))          # []
+    print(schedule_jobs([]))               # []
+```
+
+## UNT-A25 쿠폰 최소 장수 (동적 계획법)
+<!--meta: doc=UNT-A25; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=주니어; ct_band=중; algo=dp; disclosure=public; related=PRJ-TKT-3|PUB-02; stages=2차-->
+### 설명서
+줄서기는 공연 예매 때 할인 쿠폰을 여러 장 함께 쓸 수 있다. 쿠폰 금액 종류가 주어지고 같은 종류는 몇 장이든 쓸 수 있다. 고객이 할인으로 맞추고 싶은 금액을 정확히 맞추는 데 필요한 가장 적은 쿠폰 수를 구한다. 출력은 최소 장수이고, 정확히 맞출 수 없으면 -1이다. 금액은 1,000원 단위로 받은 정수다.
+큰 쿠폰부터 쓰는 그리디는 3, 4 단위 쿠폰으로 6을 맞출 때 4+?로 막혀 틀린 답을 낸다. 금액 0부터 목표까지 최소 장수를 차례로 채우는 동적 계획법을 쓴다. 쿠폰 종류 K가 최대 50, 목표 M이 최대 1만이라 O(K×M) 50만 칸이면 충분하다. 목표가 0이면 0장이다. 금액이 0 이하인 쿠폰은 무한 반복을 만들 수 있어 버린다. 목표가 음수면 ValueError를 낸다. 이 코드는 맞출 수 없는 금액에 큰 수를 그대로 돌려주는 실수를 막는다.
+연결 약점 태그: 동적 계획법, 그리디 판단
+
+### 코드
+```python
+def min_coupons(values, target):
+    """같은 쿠폰을 여러 번 써서 target을 맞추는 최소 장수, 불가능하면 -1."""
+    if target < 0:
+        raise ValueError("목표 금액은 0 이상이어야 한다")
+    coins = [v for v in values if v > 0]  # 0 이하 쿠폰은 버린다
+    INF = float("inf")
+    dp = [0] + [INF] * target  # dp[x] = x를 맞추는 최소 장수
+    for x in range(1, target + 1):
+        for v in coins:
+            if v <= x and dp[x - v] + 1 < dp[x]:
+                dp[x] = dp[x - v] + 1
+    return dp[target] if dp[target] != INF else -1
+
+
+if __name__ == "__main__":
+    print(min_coupons([1, 3, 4], 6))  # 2
+    print(min_coupons([5, 10], 7))    # -1
+    print(min_coupons([3, 0], 0))     # 0
+```
+
+## UNT-A26 가맹점 이름 편집 거리 (동적 계획법)
+<!--meta: doc=UNT-A26; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=주니어|시니어; ct_band=중; algo=dp; disclosure=public; related=PRJ-TKT-3|INC-TKT-13-P|PUB-07; stages=2차-->
+### 설명서
+데이터팀은 줄서기 정산 파일의 가맹점 이름을 기준 목록과 맞춘다. 입력 오타 때문에 "정돌카페 판교점"이 "정돌까페 판교점"처럼 들어온다. 두 이름 사이의 편집 거리(글자 삽입, 삭제, 바꾸기 횟수의 최솟값)를 구하고, 기준 목록에서 거리가 가장 작은 이름을 고른다. 거리가 한도보다 크면 자동으로 맞추지 않고 None을 돌려 사람이 확인하게 한다.
+앞 i글자와 앞 j글자 사이 거리를 표로 채우는 동적 계획법을 쓴다. 이름 길이가 최대 50자라 이름 한 쌍에 O(L1×L2), 기준 목록 K개면 O(K×L²)이다. 행 두 줄만 남겨 메모리를 줄인다. 거리가 같은 후보가 여럿이면 목록에서 앞선 이름을 고른다. 입력이나 기준 목록이 비면 None이다. 앞뒤 공백은 비교 전에 지운다. 이 코드는 첫 행과 첫 열을 0으로 두어 빈 문자열과의 거리를 잘못 계산하는 실수를 막는다.
+연결 약점 태그: 동적 계획법, 입출력 처리
+
+### 코드
+```python
+def best_match(name, reference, limit):
+    """편집 거리가 가장 작은 기준 이름과 거리. 한도 초과나 빈 입력이면 None."""
+    name = (name or "").strip()
+    if not name or not reference:
+        return None
+
+    def distance(a, b):
+        prev = list(range(len(b) + 1))  # 빈 문자열과의 거리 = 길이
+        for i, ca in enumerate(a, 1):
+            cur = [i] + [0] * len(b)
+            for j, cb in enumerate(b, 1):
+                cur[j] = min(prev[j] + 1,        # 삭제
+                             cur[j - 1] + 1,     # 삽입
+                             prev[j - 1] + (ca != cb))  # 바꾸기
+            prev = cur
+        return prev[-1]
+
+    best = None
+    for ref in reference:
+        d = distance(name, ref.strip())
+        if best is None or d < best[1]:  # 동률이면 앞선 이름 유지
+            best = (ref, d)
+    return best if best[1] <= limit else None
+
+
+if __name__ == "__main__":
+    refs = ["정돌카페 판교점", "정돌카페 분당점", "정돌마트 수지점"]
+    print(best_match("정돌까페 판교점", refs, 2))  # ('정돌카페 판교점', 1)
+    print(best_match("한빛서점", refs, 2))          # None
+    print(best_match("  ", refs, 2))                # None
+```
+
+## UNT-A27 시각별 유효 문서 버전 (이진 탐색)
+<!--meta: doc=UNT-A27; doc_type=unit_code; tier=0; topic=COMMON; dept=AI|BE; level=신입|주니어; ct_band=하; algo=bsearch; disclosure=public; related=PUB-09|INC-MED-06-P; stages=2차-->
+### 설명서
+사내 문서 검색 도우미는 문서가 고쳐질 때마다 새 버전과 적용 시각을 기록한다. 답변을 검토할 때는 "질문을 받은 그 시각에 유효했던 버전"을 다시 찾아야 한다. 입력은 적용 시각이 오름차순인 (적용 시각, 버전) 목록과 조회 시각 목록이다. 조회 시각 이하에서 가장 늦게 적용된 버전이 답이고, 그보다 이른 버전이 없으면 None이다.
+기록이 이미 시각 순이라 조회마다 이진 탐색으로 위치를 찾는다. 한 번에 O(log N)이고, 버전 기록은 문서당 최대 1만 건, 조회는 하루 최대 50만 건이다. 처음부터 훑으면 O(N)이라 조회가 몰릴 때 느리다. 적용 시각과 조회 시각이 같으면 그 버전을 유효로 본다. 그래서 bisect_right로 찾은 위치에서 하나 앞을 고른다. 기록이 비면 모든 조회가 None이다. 이 코드는 bisect_left를 써서 같은 시각에 적용된 버전을 놓치는 실수를 막는다.
+연결 약점 태그: 이분 탐색, 경계값 처리
+
+### 코드
+```python
+from bisect import bisect_right
+
+
+def versions_at(history, queries):
+    """history=[(적용 시각, 버전)] 오름차순. 조회 시각마다 유효 버전을 돌려준다."""
+    times = [t for t, _ in history]
+    answers = []
+    for q in queries:
+        idx = bisect_right(times, q) - 1  # q 이하에서 가장 늦은 기록
+        answers.append(history[idx][1] if idx >= 0 else None)
+    return answers
+
+
+if __name__ == "__main__":
+    hist = [(100, "v1"), (250, "v2"), (400, "v3")]
+    print(versions_at(hist, [99, 100, 300, 999]))  # [None, 'v1', 'v2', 'v3']
+    print(versions_at([], [5]))                    # [None]
+```
+
+## UNT-A28 입장 단말 대수 정하기 (이진 탐색)
+<!--meta: doc=UNT-A28; doc_type=unit_code; tier=0; topic=TKT; dept=EMB; level=주니어|시니어; ct_band=상; algo=bsearch; disclosure=public; related=PRJ-TKT-3|PUB-03|INC-TKT-17-P; stages=2차-->
+### 설명서
+줄서기 임베디드팀은 공연마다 입장 단말을 꺼내 설치한다. 단말은 기종마다 관객 한 명을 확인하는 데 걸리는 초가 달라, 제한 시간 T초 동안 한 대가 받는 인원은 T // 확인 초다. 빠른 단말부터 꺼낸다고 할 때, 관객 P명을 T초 안에 모두 들이는 가장 적은 대수를 구한다. 공연이 하루 수백 개라 같은 창고 목록으로 여러 번 묻는다. 출력은 최소 대수이고, 모두 꺼내도 모자라면 -1이다.
+빠른 순으로 정렬한 뒤 앞에서부터 받는 인원을 더한 누적 배열을 한 번 만든다. 누적 인원은 대수가 늘수록 줄지 않으므로 P 이상이 처음 되는 위치를 이진 탐색으로 찾는다. 준비는 O(N log N), 질문마다 O(log N)이고 단말은 최대 10만 대다. 질문마다 다시 더하면 O(N)이라 느리다. 관객이 0명이면 0대다. 확인 초가 0 이하인 단말이 있으면 ValueError를 낸다. 이 코드는 나눗셈을 올림으로 계산해 단말 한 대가 받는 인원을 부풀리는 실수를 막는다.
+연결 약점 태그: 이분 탐색, 오버플로·정밀도
+
+### 코드
+```python
+from bisect import bisect_left
+from itertools import accumulate
+
+
+def min_gates(gate_seconds, people, limit):
+    """빠른 단말부터 꺼낼 때 limit초 안에 people명을 들이는 최소 대수, 불가능하면 -1."""
+    if any(s <= 0 for s in gate_seconds):
+        raise ValueError("확인 시간은 1초 이상이어야 한다")
+    if people == 0:
+        return 0
+    capacity = [limit // s for s in sorted(gate_seconds)]  # 내림: 끝까지 확인한 사람만
+    prefix = list(accumulate(capacity))  # 대수가 늘수록 줄지 않는다
+    idx = bisect_left(prefix, people)  # 처음으로 people 이상이 되는 위치
+    return idx + 1 if idx < len(prefix) else -1
+
+
+if __name__ == "__main__":
+    print(min_gates([6, 4, 5, 8], 260, 600))  # 2
+    print(min_gates([700, 900], 50, 600))      # -1
+    print(min_gates([4], 0, 600))              # 0
+```
+
+## UNT-A29 정산 파일 병합 대조 (투 포인터/슬라이딩 윈도우)
+<!--meta: doc=UNT-A29; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=신입|주니어; ct_band=하; algo=twoptr; disclosure=public; related=PRJ-TKT-3|INC-TKT-05-P|PUB-07; stages=2차-->
+### 설명서
+데이터팀은 매일 밤 줄서기 판매처가 보낸 정산 파일과 정돌테크 결제 기록을 대조한다. 두 파일 모두 거래번호 오름차순으로 정렬되어 있고, 한 파일 안에서 거래번호는 겹치지 않는다. 목표는 한쪽에만 있는 거래를 찾아 담당자 확인 목록에 올리는 것이다. 출력은 (판매처에만 있는 번호, 결제 기록에만 있는 번호) 두 목록이다.
+두 목록이 이미 정렬되어 있으므로 포인터 두 개를 앞에서부터 함께 옮긴다. 값이 같으면 둘 다 넘기고, 작은 쪽은 짝이 없으므로 그쪽 목록에 넣는다. 한쪽이 끝나면 남은 번호는 모두 짝이 없다. 시간은 O(N+M)이고 하루 거래는 최대 200만 건이다. 이중 반복으로 찾으면 O(N×M)이라 밤사이 끝나지 않는다. 정렬이 깨진 파일이 오면 ValueError를 낸다. 이 코드는 한쪽이 먼저 끝났을 때 남은 번호를 빠뜨리는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def diff_settlements(vendor, ours):
+    """정렬된 두 거래번호 목록에서 한쪽에만 있는 번호를 돌려준다."""
+    for name, ids in (("vendor", vendor), ("ours", ours)):
+        if any(ids[i] >= ids[i + 1] for i in range(len(ids) - 1)):
+            raise ValueError(f"{name} 목록이 오름차순이 아니다")
+    i = j = 0
+    only_vendor, only_ours = [], []
+    while i < len(vendor) and j < len(ours):
+        if vendor[i] == ours[j]:
+            i += 1
+            j += 1
+        elif vendor[i] < ours[j]:
+            only_vendor.append(vendor[i])  # 짝이 없는 판매처 거래
+            i += 1
+        else:
+            only_ours.append(ours[j])  # 짝이 없는 결제 기록
+            j += 1
+    only_vendor.extend(vendor[i:])  # 한쪽이 끝나면 남은 것은 모두 짝 없음
+    only_ours.extend(ours[j:])
+    return only_vendor, only_ours
+
+
+if __name__ == "__main__":
+    print(diff_settlements([101, 102, 104, 107], [102, 103, 104, 108]))
+    # ([101, 107], [103, 108])
+    print(diff_settlements([], [5]))  # ([], [5])
+```
+
+## UNT-A30 가장 긴 정상 운영 구간 (투 포인터/슬라이딩 윈도우)
+<!--meta: doc=UNT-A30; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어|시니어; ct_band=중; algo=twoptr; disclosure=public; related=PUB-10|INC-MED-11-P; stages=2차-->
+### 설명서
+운영 관제 화면은 서비스마다 분 단위 오류 수를 모은다. 운영 보고서에는 "오류 합이 기준 이하로 유지된 가장 긴 연속 구간"이 들어간다. 입력은 0 이상인 분 단위 오류 수 배열과 허용 오류 합 기준값이다. 출력은 (구간 길이, 시작 분)이며, 길이가 같은 구간이 여럿이면 가장 이른 구간을 고른다. 조건을 만족하는 구간이 없으면 (0, -1)이다.
+오류 수가 음수가 아니므로 창을 오른쪽으로 넓히다가 합이 기준을 넘으면 왼쪽을 줄이는 슬라이딩 윈도우가 맞다. 각 분은 창에 한 번 들어가고 한 번 나가므로 O(N)이고, 한 달 기록 4만 3천 분도 바로 계산한다. 모든 시작점마다 끝을 늘려 보는 방식은 O(N^2)이다. 음수 값이 들어오면 창을 줄이는 판단이 깨지므로 ValueError를 낸다. 이 코드는 합을 줄이기 전에 길이를 기록해 기준을 넘은 구간을 답으로 내는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def longest_healthy(errors, limit):
+    """오류 합이 limit 이하인 가장 긴 연속 구간의 (길이, 시작 분)."""
+    if any(e < 0 for e in errors):
+        raise ValueError("오류 수는 0 이상이어야 한다")
+    best_len, best_start = 0, -1
+    left, total = 0, 0
+    for right, e in enumerate(errors):
+        total += e
+        while total > limit and left <= right:
+            total -= errors[left]  # 기준을 넘으면 왼쪽을 줄인다
+            left += 1
+        length = right - left + 1  # 줄인 뒤에 길이를 잰다
+        if length > best_len:
+            best_len, best_start = length, left
+    return best_len, best_start
+
+
+if __name__ == "__main__":
+    print(longest_healthy([0, 3, 1, 0, 0, 2, 5, 0, 1], 3))  # (4, 2)
+    print(longest_healthy([9, 9], 3))                     # (0, -1)
+    print(longest_healthy([], 3))                         # (0, -1)
+```
+
+## UNT-A31 오픈 알림 발송 서버 배정 (우선순위 큐/힙)
+<!--meta: doc=UNT-A31; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=주니어; ct_band=중; algo=heap; disclosure=public; related=PRJ-TKT-3|PUB-01|INC-TKT-03-P; stages=2차-->
+### 설명서
+줄서기는 예매 오픈 10분 전에 관심 등록자에게 알림을 보낸다. 알림은 지역별 발송 작업으로 나뉘고, 작업마다 걸리는 초가 다르다. 발송 서버 K대가 0초에 함께 시작하며, 작업은 들어온 순서대로 가장 먼저 비는 서버에 맡긴다. 비는 시각이 같으면 번호가 작은 서버를 고른다. 출력은 작업마다 (서버 번호, 시작 초) 목록이다.
+매 작업마다 K대를 모두 훑으면 O(N×K)이지만, (비는 시각, 서버 번호)를 힙에 두면 가장 먼저 비는 서버를 O(log K)에 꺼낸다. 전체는 O(N log K)이고 작업은 최대 10만 개, 서버는 최대 500대다. 튜플 둘째 값이 서버 번호라 동률 규칙이 저절로 지켜진다. 서버 수가 0 이하면 ValueError를 내고, 작업이 없으면 빈 목록을 돌려준다. 이 코드는 꺼낸 서버를 새 비는 시각으로 다시 넣지 않아 한 서버가 영영 비어 보이는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 구현 정확성
+
+### 코드
+```python
+import heapq
+
+
+def assign_jobs(durations, k):
+    """작업을 가장 먼저 비는 서버에 배정하고 (서버, 시작 초) 목록을 돌려준다."""
+    if k <= 0:
+        raise ValueError("서버 수는 1 이상이어야 한다")
+    free = [(0, s) for s in range(k)]  # (비는 시각, 서버 번호)
+    heapq.heapify(free)
+    plan = []
+    for d in durations:
+        t, server = heapq.heappop(free)
+        plan.append((server, t))
+        heapq.heappush(free, (t + d, server))  # 새 비는 시각으로 다시 넣는다
+    return plan
+
+
+if __name__ == "__main__":
+    print(assign_jobs([5, 3, 8, 2, 4], 2))
+    # [(0, 0), (1, 0), (1, 3), (0, 5), (0, 7)]
+    print(assign_jobs([], 3))  # []
+```
+
+## UNT-A32 여러 검색기 결과 합치기 (우선순위 큐/힙)
+<!--meta: doc=UNT-A32; doc_type=unit_code; tier=0; topic=COMMON; dept=AI; level=주니어|시니어; ct_band=중; algo=heap; disclosure=public; related=PUB-09; stages=2차-->
+### 설명서
+사내 문서 검색 도우미는 문서를 키워드 검색기, 의미 검색기, 제목 검색기로 동시에 찾는다. 각 검색기는 (점수, 문서ID) 목록을 점수 내림차순으로 돌려준다. 점수는 0~1로 맞춰져 있다. 같은 문서가 여러 검색기에서 나오면 가장 높은 점수 하나만 남긴다. 출력은 합친 결과의 상위 K개 문서ID이며, 점수가 같으면 앞 검색기, 같은 검색기 안에서는 앞 순위를 먼저 둔다.
+목록마다 맨 앞 항목만 힙에 넣고, 하나를 꺼낼 때마다 그 목록의 다음 항목을 넣는 K-way 병합을 쓴다. 상위 K개만 필요하므로 모든 결과를 합쳐 정렬하지 않아도 된다. 시간은 O((K+D) log L)이고, L은 검색기 수, D는 건너뛴 중복 수다. 이미 낸 문서는 집합으로 걸러 낸다. K가 0 이하이거나 목록이 비면 빈 목록이다. 이 코드는 중복 문서를 걸러 낸 뒤 다음 항목을 넣지 않아 그 목록이 멈추는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 시간 복잡도
+
+### 코드
+```python
+import heapq
+
+
+def merge_topk(result_lists, k):
+    """점수 내림차순 목록들을 합쳐 중복 없는 상위 k개 문서ID를 돌려준다."""
+    heap = []
+    for li, results in enumerate(result_lists):
+        if results:
+            score, doc = results[0]
+            heapq.heappush(heap, (-score, li, 0, doc))
+    picked, seen = [], set()
+    while heap and len(picked) < k:
+        neg, li, pos, doc = heapq.heappop(heap)
+        if doc not in seen:
+            seen.add(doc)
+            picked.append(doc)
+        if pos + 1 < len(result_lists[li]):  # 중복이어도 다음 항목은 넣는다
+            score, nxt = result_lists[li][pos + 1]
+            heapq.heappush(heap, (-score, li, pos + 1, nxt))
+    return picked
+
+
+if __name__ == "__main__":
+    kw = [(0.9, "D3"), (0.5, "D1")]
+    sem = [(0.9, "D7"), (0.8, "D3"), (0.4, "D2")]
+    print(merge_topk([kw, sem], 3))  # ['D3', 'D7', 'D1']
+    print(merge_topk([[], []], 2))   # []
+```
+
+## UNT-A33 학습·검증 환자 겹침 찾기 (해시)
+<!--meta: doc=UNT-A33; doc_type=unit_code; tier=0; topic=MED; dept=AI; level=신입|주니어; ct_band=하; algo=hash; disclosure=public; related=PRJ-MED-3|INC-MED-03-P|INC-MED-06-P; stages=2차-->
+### 설명서
+루미스캔 연구 파이프라인은 학습을 시작하기 전에 데이터 분할을 점검한다. 같은 환자의 영상이 학습 세트와 검증 세트에 함께 들어가면 검증 점수가 부풀려지기 때문이다. 입력은 학습 세트와 검증 세트의 (영상ID, 환자ID) 목록이다. 출력은 두 세트에 모두 나온 환자ID 정렬 목록, 그 환자들의 검증 영상 수, 환자ID가 비어 있어 확인할 수 없는 영상 수다.
+학습 세트의 환자ID를 집합에 담아 두면 검증 영상마다 겹침 여부를 평균 O(1)에 확인한다. 전체는 O(N+M)이고 영상은 세트마다 최대 30만 장이다. 검증 영상마다 학습 목록을 다시 훑으면 O(N×M)이 된다. 환자ID가 None이거나 빈 문자열인 영상은 겹침 판단에서 빼고 따로 센다. 이 코드는 영상ID로 겹침을 찾아 같은 환자의 다른 영상을 놓치는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 예외 입력 처리
+
+### 코드
+```python
+def find_leak(train, valid):
+    """학습·검증에 함께 나온 환자ID, 해당 검증 영상 수, 확인 불가 수."""
+    unknown = 0
+    train_patients = set()
+    for _, patient in train:
+        if patient:
+            train_patients.add(patient)
+        else:
+            unknown += 1  # 환자ID가 없으면 겹침을 확인할 수 없다
+    leaked, leaked_images = set(), 0
+    for _, patient in valid:
+        if not patient:
+            unknown += 1
+        elif patient in train_patients:  # 영상ID가 아니라 환자ID로 비교
+            leaked.add(patient)
+            leaked_images += 1
+    return sorted(leaked), leaked_images, unknown
+
+
+if __name__ == "__main__":
+    tr = [("i1", "P1"), ("i2", "P2"), ("i3", None)]
+    va = [("i4", "P2"), ("i5", "P3"), ("i6", "P2"), ("i7", "")]
+    print(find_leak(tr, va))  # (['P2'], 2, 2)
+    print(find_leak([], []))  # ([], 0, 0)
+```
+
+## UNT-A34 디자인 토큰 값 충돌 검사 (해시)
+<!--meta: doc=UNT-A34; doc_type=unit_code; tier=0; topic=COMMON; dept=FE; level=신입|주니어; ct_band=하; algo=hash; disclosure=public; related=PUB-11; stages=2차-->
+### 설명서
+프론트엔드팀 공통 화면 컴포넌트는 색, 간격, 글자 크기를 토큰으로 정의하고 여러 파일로 나눠 관리한다. 배포 전에 같은 이름의 토큰이 서로 다른 값으로 정의되었는지 검사한다. 입력은 파일 순서대로 읽은 (토큰 이름, 값) 목록이다. 이름 앞뒤 공백은 지우고 비교한다. 같은 이름에 같은 값이면 문제없다. 출력은 충돌한 이름별로 처음 나온 순서의 서로 다른 값 목록과, 이름이 비어 있어 건너뛴 항목 수다.
+이름을 키로 처음 본 값들을 딕셔너리에 모으면 항목마다 평균 O(1)로 처리된다. 전체는 O(N)이고 토큰은 최대 2만 개다. 정렬 뒤 이웃끼리 비교해도 되지만 처음 나온 순서가 사라져 어느 파일이 먼저 정의했는지 알기 어렵다. 값은 문자열 그대로 비교한다. 목록이 비면 빈 결과를 돌려준다. 이 코드는 공백이 붙은 이름을 다른 토큰으로 보아 충돌을 놓치는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 입출력 처리
+
+### 코드
+```python
+def token_conflicts(tokens):
+    """같은 이름에 다른 값이 있는 토큰과 건너뛴 항목 수를 돌려준다."""
+    values = {}  # 이름 -> 처음 나온 순서의 서로 다른 값 목록
+    skipped = 0
+    for name, value in tokens:
+        key = (name or "").strip()  # 앞뒤 공백은 지우고 비교
+        if not key:
+            skipped += 1
+            continue
+        seen = values.setdefault(key, [])
+        if value not in seen:
+            seen.append(value)
+    conflicts = {k: v for k, v in values.items() if len(v) > 1}
+    return conflicts, skipped
+
+
+if __name__ == "__main__":
+    toks = [("color.primary", "#1A73E8"), ("space.2", "8px"),
+            (" color.primary", "#1967D2"), ("space.2", "8px"), ("", "4px")]
+    print(token_conflicts(toks))
+    # ({'color.primary': ['#1A73E8', '#1967D2']}, 1)
+    print(token_conflicts([]))  # ({}, 0)
+```
+
+## UNT-A35 알림 전달 최소 지연 (최단 경로(다익스트라))
+<!--meta: doc=UNT-A35; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어|시니어; ct_band=상; algo=shortest; disclosure=public; related=PUB-10|INC-DRN-06-P; stages=2차-->
+### 설명서
+운영 경보 시스템은 장애 알림을 중앙 서버에서 여러 중계 서버를 거쳐 메신저, 문자, 전화 채널로 보낸다. 중계 구간마다 측정한 평균 지연(밀리초)이 있고, 구간은 한 방향으로만 전달된다. 입력은 (출발 노드, 도착 노드, 지연) 목록, 시작 노드, 담당 채널 목록이다. 출력은 채널마다 시작 노드에서 닿는 최소 지연이며, 닿지 못하는 채널은 -1이다. 이 값으로 지연 목표를 넘는 채널을 찾는다.
+구간마다 지연이 달라 단계 수가 적은 길이 가장 빠르다는 보장이 없으므로 다익스트라를 쓴다. 지연은 0 이상이라 음수 간선 문제는 없다. 노드 V, 구간 E가 최대 2만, 10만일 때 힙으로 O(E log V)다. 힙에서 꺼낸 값이 기록보다 크면 오래된 항목이라 건너뛴다. 지연이 음수인 구간이 있으면 ValueError를 낸다. 시작 노드가 채널이면 그 지연은 0이다. 이 코드는 한 번 방문한 노드의 더 짧은 지연을 갱신하지 않는 실수를 막는다.
+연결 약점 태그: 최단 경로, 시간 복잡도
+
+### 코드
+```python
+import heapq
+from collections import defaultdict
+
+
+def alert_latency(links, source, channels):
+    """시작 노드에서 각 채널까지 최소 지연(ms), 닿지 못하면 -1."""
+    graph = defaultdict(list)
+    for a, b, ms in links:
+        if ms < 0:
+            raise ValueError("지연은 0 이상이어야 한다")
+        graph[a].append((b, ms))  # 한 방향 구간
+    dist = {source: 0}
+    heap = [(0, source)]
+    while heap:
+        d, node = heapq.heappop(heap)
+        if d > dist[node]:
+            continue  # 오래된 항목
+        for nxt, ms in graph[node]:
+            nd = d + ms
+            if nd < dist.get(nxt, float("inf")):
+                dist[nxt] = nd
+                heapq.heappush(heap, (nd, nxt))
+    return {ch: dist.get(ch, -1) for ch in channels}
+
+
+if __name__ == "__main__":
+    links = [("core", "r1", 40), ("core", "r2", 15), ("r2", "r1", 10),
+             ("r1", "sms", 30), ("r2", "chat", 50)]
+    print(alert_latency(links, "core", ["sms", "chat", "call"]))
+    # {'sms': 55, 'chat': 65, 'call': -1}
+    print(alert_latency([], "core", ["core"]))  # {'core': 0}
+```
+
+## UNT-A36 출입구에서 좌석 구역까지 최소 시간 (최단 경로(다익스트라))
+<!--meta: doc=UNT-A36; doc_type=unit_code; tier=0; topic=TKT; dept=FE|BE; level=주니어; ct_band=중; algo=shortest; disclosure=public; related=PRJ-TKT-3|PUB-03; stages=2차-->
+### 설명서
+줄서기 모바일 티켓 화면은 관객에게 가장 빨리 좌석 구역에 닿는 출입구를 안내한다. 공연장은 출입구, 로비, 계단, 좌석 구역을 노드로 둔 그래프이고, 통로는 양방향이며 걸리는 초가 적혀 있다. 계단 통로는 초가 크게 잡혀 있다. 입력은 통로 목록, 출입구 목록, 목표 구역이다. 출력은 (최소 초, 이용할 출입구)이며, 닿을 수 없으면 (-1, None)이다.
+통로마다 시간이 다르므로 다익스트라를 쓰되, 출입구마다 따로 돌리지 않고 모든 출입구를 0초로 힙에 함께 넣는 다중 출발점 방식을 쓴다. 출발점을 함께 들고 다니면 어느 출입구에서 왔는지도 알 수 있다. 노드 V가 최대 3천일 때 O(E log V) 한 번이면 된다. 출입구별로 따로 계산하면 출입구 수만큼 느려진다. 시간이 같으면 목록에서 앞선 출입구를 고른다. 출입구 목록이 비면 (-1, None)이다. 이 코드는 통로를 한 방향만 넣어 반대쪽 이동을 놓치는 실수를 막는다.
+연결 약점 태그: 최단 경로, 그래프 탐색
+
+### 코드
+```python
+import heapq
+from collections import defaultdict
+
+
+def nearest_gate(passages, gates, target):
+    """모든 출입구에서 동시에 출발해 목표 구역까지 (최소 초, 출입구)."""
+    graph = defaultdict(list)
+    for a, b, sec in passages:
+        graph[a].append((b, sec))
+        graph[b].append((a, sec))  # 통로는 양방향
+    best = {}
+    heap = [(0, i, g, g) for i, g in enumerate(gates)]  # (시간, 출입구 순번, 노드, 출입구)
+    heapq.heapify(heap)
+    while heap:
+        t, order, node, gate = heapq.heappop(heap)
+        if node in best:
+            continue  # 이미 더 빠르게 도착함
+        best[node] = (t, gate)
+        if node == target:
+            return t, gate
+        for nxt, sec in graph[node]:
+            if nxt not in best:
+                heapq.heappush(heap, (t + sec, order, nxt, gate))
+    return -1, None
+
+
+if __name__ == "__main__":
+    ps = [("G1", "lobby", 30), ("G2", "lobby", 10), ("lobby", "stairA", 20),
+          ("stairA", "Z3", 60), ("G1", "Z3", 120)]
+    print(nearest_gate(ps, ["G1", "G2"], "Z3"))  # (90, 'G2')
+    print(nearest_gate(ps, [], "Z3"))            # (-1, None)
+```
+
+## UNT-A37 가맹점 별칭 묶기 (Union Find)
+<!--meta: doc=UNT-A37; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=주니어; ct_band=중; algo=unionfind; disclosure=public; related=PRJ-TKT-3|PUB-07|INC-TKT-05-P; stages=2차-->
+### 설명서
+줄서기 정산 데이터에는 같은 가맹점이 판매처마다 다른 ID로 등록되어 있다. 사업자번호가 같거나 대표 정산 계좌가 같은 ID는 같은 가맹점으로 묶어 정산을 합친다. 입력은 (가맹점ID, 사업자번호, 계좌) 목록이며 값이 비어 있을 수 있다. 출력은 묶음 수와, 각 묶음의 ID를 정렬한 목록을 첫 ID 순으로 정렬한 목록이다.
+A와 B가 사업자번호로, B와 C가 계좌로 이어지면 A와 C도 같은 가맹점이므로 연결 관계를 따라가야 한다. 값마다 처음 나온 ID를 기억해 두고 같은 값을 만나면 Union Find로 합친다. 대표 압축을 쓰면 거의 O(N)이고 ID는 최대 50만 개다. 쌍마다 비교하면 O(N^2)이라 하룻밤에 끝나지 않는다. 사업자번호와 계좌는 키를 따로 두어 우연히 같은 문자열이 섞이지 않게 한다. 빈 값은 연결 근거로 쓰지 않는다. 이 코드는 빈 계좌끼리 같다고 보아 무관한 가맹점을 하나로 합치는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 예외 입력 처리
+
+### 코드
+```python
+def group_merchants(rows):
+    """사업자번호·계좌가 이어진 가맹점ID를 묶어 (묶음 수, 묶음 목록)."""
+    parent = {}
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]  # 경로 압축
+            x = parent[x]
+        return x
+
+    owner = {}  # (종류, 값) -> 처음 나온 가맹점ID
+    for mid, biz, account in rows:
+        parent.setdefault(mid, mid)
+        for key in (("biz", biz), ("acct", account)):
+            if not key[1]:
+                continue  # 빈 값은 연결 근거가 아니다
+            if key in owner:
+                ra, rb = find(owner[key]), find(mid)
+                if ra != rb:
+                    parent[rb] = ra
+            else:
+                owner[key] = mid
+    groups = {}
+    for mid in parent:
+        groups.setdefault(find(mid), []).append(mid)
+    result = sorted(sorted(g) for g in groups.values())
+    return len(result), result
+
+
+if __name__ == "__main__":
+    rows = [("M1", "111", "A"), ("M2", "222", "A"), ("M3", "222", ""),
+            ("M4", "333", ""), ("M5", "", "")]
+    print(group_merchants(rows))  # (3, [['M1', 'M2', 'M3'], ['M4'], ['M5']])
+    print(group_merchants([]))    # (0, [])
+```
+
+## UNT-A38 촬영실 게이트웨이 통신 가능 판정 (Union Find)
+<!--meta: doc=UNT-A38; doc_type=unit_code; tier=0; topic=MED; dept=EMB; level=신입|주니어; ct_band=중; algo=unionfind; disclosure=public; related=PRJ-MED-3|INC-MED-15-P|INC-MED-07-P; stages=2차-->
+### 설명서
+루미스캔 촬영실 게이트웨이는 병원 안 다른 게이트웨이를 거쳐 판독 서버로 영상을 보낸다. 설치 기사가 케이블을 연결할 때마다 연결 기록이 들어오고, 그 사이사이 "두 게이트웨이가 지금 통신할 수 있는가"라는 확인 요청이 섞여 온다. 입력은 게이트웨이 수 N과 ("link", a, b) 또는 ("ask", a, b) 이벤트 목록이다. 출력은 확인 요청마다 True 또는 False다. 연결은 끊기지 않는다고 본다.
+연결이 추가되기만 하고 같은 묶음인지만 물으므로 Union Find가 맞다. 확인 요청마다 BFS를 하면 이벤트가 많을 때 O(Q×(N+E))이지만, 대표 압축과 크기 기준 합치기로 거의 O(1)에 답한다. N은 최대 5천, 이벤트는 최대 10만 개다. 번호가 0~N-1 밖이면 설치 기록 오류이므로 ValueError를 낸다. 같은 게이트웨이끼리의 확인은 True다. 이 코드는 확인 요청을 연결로 잘못 처리해 묶음을 넓히는 실수를 막는다.
+연결 약점 태그: 자료구조 선택, 예외 입력 처리
+
+### 코드
+```python
+def gateway_queries(n, events):
+    """연결·확인 이벤트를 차례로 처리하고 확인 결과 목록을 돌려준다."""
+    parent = list(range(n))
+    size = [1] * n
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]  # 경로 압축
+            x = parent[x]
+        return x
+
+    answers = []
+    for kind, a, b in events:
+        if not (0 <= a < n and 0 <= b < n):
+            raise ValueError(f"게이트웨이 번호 오류: {a}, {b}")
+        ra, rb = find(a), find(b)
+        if kind == "link":
+            if ra != rb:
+                if size[ra] < size[rb]:
+                    ra, rb = rb, ra
+                parent[rb] = ra  # 작은 쪽을 큰 쪽 아래로
+                size[ra] += size[rb]
+        elif kind == "ask":
+            answers.append(ra == rb)  # 확인 요청은 묶음을 바꾸지 않는다
+    return answers
+
+
+if __name__ == "__main__":
+    evs = [("link", 0, 1), ("ask", 0, 2), ("link", 1, 2),
+           ("ask", 0, 2), ("ask", 3, 3)]
+    print(gateway_queries(4, evs))  # [False, True, True]
+    print(gateway_queries(2, []))   # []
+```
+
+## UNT-A39 실패 테스트 우선 실행 순서 (정렬)
+<!--meta: doc=UNT-A39; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=신입|주니어; ct_band=하; algo=sort; disclosure=public; related=PUB-08; stages=2차-->
+### 설명서
+회귀 시험 자동화는 배포 전 검사에서 실패할 가능성이 높은 테스트를 먼저 돌려 결과를 빨리 알린다. 입력은 (테스트 이름, 최근 30회 중 실패 횟수, 평균 실행 초) 목록이다. 순서는 실패 횟수가 많은 순, 같으면 실행 시간이 짧은 순, 그것도 같으면 이름 사전 순이다. 새로 추가되어 실행 시간이 아직 없는 테스트는 같은 실패 횟수 안에서 맨 뒤에 둔다. 출력은 테스트 이름 목록이다.
+기준이 여러 개인 순서 매기기라서 정렬 키 하나에 모든 기준을 튜플로 담는다. 실패 횟수는 음수로 바꿔 내림차순을 만들고, 실행 시간이 없으면 무한대로 둔다. 정렬 한 번으로 O(N log N)이고 테스트는 최대 4만 개다. 기준마다 따로 여러 번 정렬하면 순서를 거꾸로 적용해야 해서 틀리기 쉽다. 목록이 비면 빈 목록이다. 이 코드는 실행 시간이 None인 테스트를 비교하다가 TypeError가 나는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+def run_order(tests):
+    """실패 많은 순, 짧은 순, 이름 순으로 테스트 이름을 돌려준다."""
+    def key(t):
+        name, fails, seconds = t
+        # 실행 시간이 없으면 같은 실패 횟수 안에서 맨 뒤
+        return (-fails, seconds if seconds is not None else float("inf"), name)
+
+    return [name for name, _, _ in sorted(tests, key=key)]
+
+
+if __name__ == "__main__":
+    tests = [("test_pay", 3, 4.2), ("test_seat", 3, 1.5), ("test_new", 3, None),
+             ("test_login", 0, 0.8), ("test_cancel", 3, 1.5)]
+    print(run_order(tests))
+    # ['test_cancel', 'test_seat', 'test_pay', 'test_new', 'test_login']
+    print(run_order([]))  # []
+```
+
+## UNT-A40 판독 뷰어 썸네일 정렬 (정렬)
+<!--meta: doc=UNT-A40; doc_type=unit_code; tier=0; topic=MED; dept=FE; level=신입|주니어; ct_band=하; algo=sort; disclosure=public; related=PRJ-MED-3|PUB-05|INC-MED-10-P; stages=2차-->
+### 설명서
+루미스캔 판독 뷰어는 한 환자의 검사 영상을 썸네일 띠로 보여 준다. 판독의는 촬영 순서대로 넘겨 보기를 원한다. 입력은 (영상ID, 촬영 일시, 시리즈 번호, 영상 번호) 목록이고, 촬영 일시는 "YYYY-MM-DD HH:MM" 문자열이며 장비 오류로 None일 수 있다. 순서는 촬영 일시가 빠른 순, 같으면 시리즈 번호, 그다음 영상 번호 순이다. 일시가 없는 영상은 맨 뒤로 보낸다. 출력은 영상ID 목록이다.
+정렬 키를 (일시 없음 여부, 일시, 시리즈, 영상 번호) 튜플로 만든다. 첫 값이 False인 영상이 앞에 오므로 일시 없는 영상이 자연스럽게 뒤로 간다. 일시는 자릿수가 고정된 형식이라 사전 순이 곧 시간 순이다. 정렬은 O(N log N)이고 한 검사는 최대 3천 장이다. 일시 형식이 다른 값이 섞이면 순서가 어긋나므로 ValueError를 낸다. 목록이 비면 빈 목록이다. 이 코드는 시리즈 번호를 문자열로 비교해 10번이 2번보다 앞에 오는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 입출력 처리
+
+### 코드
+```python
+import re
+
+_TS = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+
+
+def order_thumbnails(images):
+    """촬영 일시·시리즈·영상 번호 순으로 영상ID를 돌려준다. 일시 없음은 맨 뒤."""
+    for img_id, ts, _, _ in images:
+        if ts is not None and not _TS.match(ts):
+            raise ValueError(f"촬영 일시 형식 오류: {img_id} {ts}")
+
+    def key(img):
+        _, ts, series, number = img
+        # 시리즈·영상 번호는 정수로 비교한다 (10이 2보다 뒤)
+        return (ts is None, ts or "", int(series), int(number))
+
+    return [img[0] for img in sorted(images, key=key)]
+
+
+if __name__ == "__main__":
+    imgs = [("I4", None, 1, 1), ("I2", "2026-03-02 09:10", 10, 1),
+            ("I1", "2026-03-02 09:10", 2, 3), ("I3", "2026-03-02 09:15", 1, 1)]
+    print(order_thumbnails(imgs))  # ['I1', 'I2', 'I3', 'I4']
+    print(order_thumbnails([]))    # []
+```
+
+## UNT-A41 정산 기간 합 질의 (누적 합)
+<!--meta: doc=UNT-A41; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=신입|주니어; ct_band=하; algo=prefix; disclosure=public; related=PRJ-TKT-3|PUB-07|INC-TKT-05-P; stages=2차-->
+### 설명서
+줄서기 데이터팀은 공연 판매처별 일별 정산 금액을 하루 한 값씩 쌓는다. 정산 담당자는 "3일차부터 9일차까지 합"처럼 기간 합을 한 번에 수백 개 요청한다. 입력은 일별 금액 배열과 (시작일, 끝일) 질의 목록이며 두 끝을 모두 포함한다. 출력은 질의마다 기간 합이다.
+질의마다 구간을 다시 더하면 O(N×Q)다. 누적 합 배열을 한 번 만들면 기간 합은 빼기 한 번이라 O(N+Q)다. N은 최대 3650일, Q는 최대 10만 개다. 누적 합은 길이 N+1로 두고 앞에 0을 넣는다. 시작일이 끝일보다 크거나 범위를 벗어나면 ValueError를 낸다. 금액 합은 파이썬에서 넘치지 않지만 Java로 옮기면 long을 써야 한다. 질의가 없으면 빈 목록이다. 이 코드는 끝일을 포함하지 않아 하루치가 빠지는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def range_sums(daily, queries):
+    """daily[i]=i일차 정산 금액. queries=[(시작일, 끝일)] 닫힌 구간 합 목록."""
+    prefix = [0] * (len(daily) + 1)  # prefix[i] = daily[:i] 합
+    for i, amount in enumerate(daily):
+        prefix[i + 1] = prefix[i] + amount
+    sums = []
+    for start, end in queries:
+        if not (0 <= start <= end < len(daily)):
+            raise ValueError(f"잘못된 기간: {start}~{end}")
+        sums.append(prefix[end + 1] - prefix[start])  # 끝일 포함
+    return sums
+
+
+if __name__ == "__main__":
+    daily = [120, 0, 300, 50, 80]
+    print(range_sums(daily, [(0, 2), (2, 4), (3, 3)]))  # [420, 430, 50]
+    print(range_sums([5], [(0, 0)]))                    # [5]
+    print(range_sums([], []))                           # []
+```
+
+## UNT-A42 구역별 남은 좌석 수 (누적 합)
+<!--meta: doc=UNT-A42; doc_type=unit_code; tier=0; topic=TKT; dept=FE|BE; level=주니어; ct_band=중; algo=prefix; disclosure=public; related=PRJ-TKT-3|PUB-02|INC-TKT-03-P; stages=2차-->
+### 설명서
+줄서기 좌석 선택 화면은 "1층 A구역 앞쪽"처럼 직사각형 구역을 고르면 남은 좌석 수를 바로 보여 준다. 좌석 배치는 행마다 문자열이며 `.`은 빈 좌석, `X`는 판매·선점 좌석이다. 입력은 배치와 (위 행, 왼쪽 열, 아래 행, 오른쪽 열) 질의 목록이고 네 경계를 모두 포함한다. 출력은 질의마다 빈 좌석 수다.
+질의마다 구역을 훑으면 O(H×W×Q)다. 2차원 누적 합을 한 번 만들면 구역 합을 네 값의 더하기·빼기로 구해 O(H×W+Q)다. 배치는 최대 300×300석, 질의는 최대 5만 개다. 표를 한 칸씩 늘려 0행·0열을 두면 경계 분기가 사라진다. 범위를 벗어나거나 위아래가 뒤집힌 질의는 ValueError를 낸다. 배치가 비면 질의도 없어야 한다. 이 코드는 두 번 뺀 모서리 칸을 다시 더하지 않는 실수를 막는다.
+연결 약점 태그: 시간 복잡도, 경계값 처리
+
+### 코드
+```python
+def free_seats(layout, queries):
+    """layout=행별 좌석 문자열('.' 빈 좌석). 직사각형 구역별 빈 좌석 수."""
+    h = len(layout)
+    w = len(layout[0]) if layout else 0
+    p = [[0] * (w + 1) for _ in range(h + 1)]  # 0행·0열을 둔 누적 합
+    for r in range(h):
+        for c in range(w):
+            p[r + 1][c + 1] = (p[r][c + 1] + p[r + 1][c] - p[r][c]
+                               + (layout[r][c] == "."))
+    counts = []
+    for r1, c1, r2, c2 in queries:
+        if not (0 <= r1 <= r2 < h and 0 <= c1 <= c2 < w):
+            raise ValueError(f"잘못된 구역: {(r1, c1, r2, c2)}")
+        # 두 번 뺀 왼쪽 위 모서리를 다시 더한다
+        counts.append(p[r2 + 1][c2 + 1] - p[r1][c2 + 1]
+                      - p[r2 + 1][c1] + p[r1][c1])
+    return counts
+
+
+if __name__ == "__main__":
+    layout = ["..X.", ".XX.", "...."]
+    print(free_seats(layout, [(0, 0, 1, 1), (0, 0, 2, 3), (2, 3, 2, 3)]))  # [3, 9, 1]
+    print(free_seats([], []))  # []
+```
+
+## UNT-A43 파이프라인 최소 완료 시각 (위상 정렬)
+<!--meta: doc=UNT-A43; doc_type=unit_code; tier=0; topic=COMMON; dept=DATA; level=주니어|시니어; ct_band=상; algo=topo; disclosure=public; related=INC-MED-12-P|INC-DRN-12-P|PUB-07; stages=2차-->
+### 설명서
+데이터팀의 야간 파이프라인은 수집, 정제, 검증, 적재, 집계 작업으로 나뉘고 작업마다 걸리는 분이 정해져 있다. 선행 작업이 모두 끝나야 시작할 수 있고, 관계없는 작업은 동시에 돈다. 입력은 작업별 소요 분과 (먼저, 나중) 관계 목록이다. 출력은 모든 작업이 끝나는 최소 시각이며, 순환이 있으면 None이다.
+진입 차수 기반 위상 정렬로 작업을 꺼내면서 각 작업의 시작 시각을 선행 작업 완료 시각의 최댓값으로 갱신한다. 답은 가장 긴 의존 사슬이다. 소요 시간을 모두 더하면 동시에 도는 작업까지 줄 세워 답이 커진다. 작업은 최대 2천, 관계는 최대 1만이라 O(V+E)다. 꺼낸 작업 수가 전체보다 적으면 순환이다. 작업이 없으면 0이고, 모르는 작업은 ValueError다. 이 코드는 최댓값 대신 마지막 선행 작업 값으로 덮어쓰는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 구현 정확성
+
+### 코드
+```python
+from collections import deque
+
+
+def finish_time(durations, deps):
+    """durations={작업: 분}. 선후 관계를 지킬 때 최소 완료 시각, 순환이면 None."""
+    indeg = {t: 0 for t in durations}
+    nxt = {t: [] for t in durations}
+    for before, after in deps:
+        if before not in indeg or after not in indeg:
+            raise ValueError(f"모르는 작업: {before} -> {after}")
+        nxt[before].append(after)
+        indeg[after] += 1
+    start = {t: 0 for t in durations}
+    queue = deque(t for t in durations if indeg[t] == 0)
+    done, total = 0, 0
+    while queue:
+        t = queue.popleft()
+        done += 1
+        end = start[t] + durations[t]
+        total = max(total, end)
+        for u in nxt[t]:
+            start[u] = max(start[u], end)  # 가장 늦게 끝나는 선행 작업 기준
+            indeg[u] -= 1
+            if indeg[u] == 0:
+                queue.append(u)
+    return total if done == len(durations) else None  # 순환 검사
+
+
+if __name__ == "__main__":
+    jobs = {"수집": 10, "정제": 20, "검증": 5, "적재": 15, "집계": 30}
+    deps = [("수집", "정제"), ("정제", "적재"), ("수집", "검증"),
+            ("검증", "적재"), ("적재", "집계")]
+    print(finish_time(jobs, deps))  # 75
+    print(finish_time({"a": 1, "b": 1}, [("a", "b"), ("b", "a")]))  # None
+    print(finish_time({}, []))  # 0
+```
+
+## UNT-A44 접근성 점검표 충족 확인 (비트마스킹)
+<!--meta: doc=UNT-A44; doc_type=unit_code; tier=0; topic=COMMON; dept=FE; level=신입|주니어; ct_band=하; algo=bitmask; disclosure=public; related=PUB-11; stages=2차-->
+### 설명서
+프론트엔드팀은 공통 컴포넌트마다 접근성 점검표를 채운다. 점검 항목은 대체 텍스트, 키보드 이동, 색 대비, 포커스 표시처럼 최대 10개이고, 컴포넌트는 통과한 항목 이름을 기록한다. 입력은 점검 항목 목록과 (컴포넌트 이름, 통과 항목) 목록이다. 출력은 모든 항목을 채운 컴포넌트 목록과, 나머지 컴포넌트별 빠진 항목 목록이다.
+항목이 10개 이하라 통과 여부를 정수 하나의 비트로 담는다. 다 채웠는지는 FULL과 한 번 비교하고, 빠진 항목은 `FULL & ~mask`로 구한다. 컴포넌트는 최대 3천 개라 O(C×K)다. 목록끼리 비교를 반복하면 코드가 길어지고 중복 기록에 약하다. 같은 항목을 두 번 적어도 한 번으로 센다. 항목이 10개를 넘거나 모르는 항목 이름이 오면 ValueError를 낸다. 컴포넌트가 없으면 둘 다 비어 있다. 이 코드는 비트 번호와 항목 이름의 순서를 어긋나게 대응시키는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+def audit(checks, components):
+    """checks=점검 항목 이름. 다 채운 컴포넌트와 컴포넌트별 빠진 항목을 돌려준다."""
+    if len(checks) > 10:
+        raise ValueError("점검 항목은 10개 이하")
+    bit = {name: i for i, name in enumerate(checks)}  # 항목 이름 -> 비트 번호
+    full = (1 << len(checks)) - 1
+    complete, missing = [], {}
+    for comp, passed in components:
+        mask = 0
+        for name in passed:
+            if name not in bit:
+                raise ValueError(f"모르는 점검 항목: {name}")
+            mask |= 1 << bit[name]  # 중복 기록은 한 번으로
+        if mask == full:
+            complete.append(comp)
+        else:
+            lack = full & ~mask
+            missing[comp] = [checks[i] for i in range(len(checks)) if lack >> i & 1]
+    return complete, missing
+
+
+if __name__ == "__main__":
+    checks = ["대체 텍스트", "키보드 이동", "색 대비", "포커스 표시"]
+    comps = [("버튼", checks), ("좌석 지도", ["색 대비", "색 대비"]),
+             ("모달", ["키보드 이동", "포커스 표시", "대체 텍스트"])]
+    print(audit(checks, comps))
+    # (['버튼'], {'좌석 지도': ['대체 텍스트', '키보드 이동', '포커스 표시'], '모달': ['색 대비']})
+    print(audit(checks, []))  # ([], {})
+```
+
+## UNT-A45 알림 채널 당번 최소 인원 (비트마스킹)
+<!--meta: doc=UNT-A45; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어|시니어; ct_band=상; algo=bitmask; disclosure=public; related=PUB-10|INC-DRN-06-P; stages=2차-->
+### 설명서
+운영 경보는 알림 채널(결제 지연, 대기열 적체, 촬영실 연결 끊김 등)을 최대 12종으로 나누고, 당번마다 맡을 수 있는 채널이 정해져 있다. 주말 당번은 모든 채널을 빠짐없이 덮되 사람 수는 가장 적어야 한다. 입력은 채널 수와 사람별 담당 채널 번호 목록이다. 출력은 필요한 최소 인원이고, 어떻게 골라도 빈 채널이 남으면 -1이다.
+덮은 채널 집합을 비트마스크로 두고, dp[집합]을 그 집합을 덮는 최소 인원으로 채우는 비트마스크 DP를 쓴다. 가장 많이 덮는 사람부터 고르는 그리디는 반례에서 한 명을 더 쓴다. 채널은 최대 12, 사람은 최대 50이라 O(2^N×P)로 약 20만 번이다. OR로만 비트가 늘어나므로 집합 번호를 작은 순으로 돌면 된다. 채널이 0개면 0이고, 범위 밖 채널 번호는 ValueError다. 이 코드는 덮은 채널을 더하기로 합쳐 겹친 채널을 두 번 세는 실수를 막는다.
+연결 약점 태그: 동적 계획법, 그리디 판단
+
+### 코드
+```python
+def min_oncall(n, people):
+    """n=채널 수, people=[담당 채널 번호 목록]. 모든 채널을 덮는 최소 인원, 불가능하면 -1."""
+    if n == 0:
+        return 0
+    masks = []
+    for chans in people:
+        m = 0
+        for ch in chans:
+            if not 0 <= ch < n:
+                raise ValueError(f"범위 밖 채널: {ch}")
+            m |= 1 << ch  # 더하기가 아니라 OR로 합친다
+        masks.append(m)
+    full = (1 << n) - 1
+    inf = float("inf")
+    dp = [inf] * (1 << n)
+    dp[0] = 0
+    for mask in range(1 << n):  # OR 결과는 항상 mask 이상이다
+        if dp[mask] == inf:
+            continue
+        for m in masks:
+            nm = mask | m
+            if dp[mask] + 1 < dp[nm]:
+                dp[nm] = dp[mask] + 1
+    return dp[full] if dp[full] != inf else -1
+
+
+if __name__ == "__main__":
+    print(min_oncall(4, [[0, 1], [1, 2], [2, 3], [0, 3], [3]]))  # 2
+    print(min_oncall(3, [[0], [1]]))  # -1
+    print(min_oncall(0, []))  # 0
+```
+
+## UNT-A46 일행 좌석 붙여 앉히기 (백트래킹)
+<!--meta: doc=UNT-A46; doc_type=unit_code; tier=0; topic=TKT; dept=BE|FE; level=주니어|시니어; ct_band=상; algo=backtrack; disclosure=public; related=PRJ-TKT-3|PUB-02; stages=2차-->
+### 설명서
+줄서기는 일행 예매에서 "일행끼리 붙여 앉히기"를 지원한다. 한 줄의 빈 좌석은 통로나 판매 좌석으로 끊겨 여러 구간으로 나뉜다. 일행 한 팀은 한 구간 안에 연속으로 앉아야 하고, 한 구간에 여러 팀이 들어가도 된다. 입력은 빈 구간 길이 목록과 일행 크기 목록이다. 출력은 일행마다 배정한 구간 번호 목록이고, 모두 앉힐 수 없으면 None이다.
+팀을 하나씩 구간에 넣어 보고 막히면 되돌리는 백트래킹을 쓴다. 큰 일행부터 넣고, 남은 좌석 수가 같은 구간은 한 번만 시도해 가지를 줄인다. 일행은 최대 12팀이라 최악은 지수 시간이어도 실제로는 빠르다. 전체 인원이 빈 좌석 합보다 많으면 탐색 없이 None이다. 일행이 없으면 빈 목록이고, 크기가 0 이하인 일행은 ValueError다. 이 코드는 되돌아올 때 구간의 남은 좌석 수를 복구하지 않는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 시간 복잡도
+
+### 코드
+```python
+def assign_groups(segments, groups):
+    """segments=빈 구간 길이, groups=일행 크기. 일행별 구간 번호, 불가능하면 None."""
+    if any(g <= 0 for g in groups):
+        raise ValueError("일행 크기는 1 이상")
+    if sum(groups) > sum(segments):
+        return None  # 좌석이 모자라면 탐색하지 않는다
+    order = sorted(range(len(groups)), key=lambda i: -groups[i])  # 큰 일행부터
+    remain = list(segments)
+    result = [None] * len(groups)
+
+    def place(k):
+        if k == len(order):
+            return True
+        g = groups[order[k]]
+        tried = set()
+        for s in range(len(remain)):
+            if remain[s] < g or remain[s] in tried:
+                continue  # 남은 좌석이 같은 구간은 한 번만
+            tried.add(remain[s])
+            remain[s] -= g
+            result[order[k]] = s
+            if place(k + 1):
+                return True
+            remain[s] += g  # 되돌리기
+        return False
+
+    return result if place(0) else None
+
+
+if __name__ == "__main__":
+    print(assign_groups([5, 3], [3, 2, 3]))  # [0, 0, 1]
+    print(assign_groups([4, 4], [3, 3, 3]))  # None
+    print(assign_groups([2], []))            # []
+```
+
+## UNT-A47 테스트 매트릭스 조합 만들기 (백트래킹)
+<!--meta: doc=UNT-A47; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어; ct_band=중; algo=backtrack; disclosure=public; related=PUB-08|INC-DRN-01-P; stages=2차-->
+### 설명서
+회귀 시험 자동화는 테스트를 언어(Java·Python), 운영체제, DB 버전 같은 축의 조합마다 돌린다. 일부 조합은 지원하지 않아 뺀다. Python 작업자에는 windows 이미지가 없고, linux와 pg15 조합은 지원을 끝냈다. 입력은 (축 이름, 값 목록) 순서 목록과 금지 규칙 목록이며, 규칙은 일부 축만 적은 사전이다. 출력은 금지 규칙에 걸리지 않는 조합 목록이다.
+축을 하나씩 정하며 내려가는 백트래킹을 쓰고, 정한 값만으로 이미 어떤 규칙과 맞으면 그 아래 가지를 통째로 자른다. 전체 곱을 다 만든 뒤 거르면 축이 늘 때 버릴 조합까지 메모리에 쌓인다. 축은 최대 6개, 값은 축마다 최대 8개다. 축이 없거나 값이 빈 축이 있으면 빈 목록이다. 규칙에 없는 축 이름이 나오면 ValueError다. 이 코드는 규칙의 일부 축만 맞았는데 조합을 버리는 실수를 막는다.
+연결 약점 태그: 구현 정확성, 예외 입력 처리
+
+### 코드
+```python
+def build_matrix(axes, banned):
+    """axes=[(축 이름, 값 목록)], banned=[{축: 값}]. 금지 규칙을 피한 조합 목록."""
+    names = [name for name, _ in axes]
+    for rule in banned:
+        for key in rule:
+            if key not in names:
+                raise ValueError(f"모르는 축: {key}")
+    if not axes or any(not values for _, values in axes):
+        return []
+    combos, chosen = [], {}
+
+    def hit():
+        # 규칙의 모든 축이 정해졌고 값이 같을 때만 걸린다
+        return any(all(k in chosen and chosen[k] == v for k, v in rule.items())
+                   for rule in banned)
+
+    def dfs(i):
+        if i == len(axes):
+            combos.append(tuple(chosen[n] for n in names))
+            return
+        name, values = axes[i]
+        for v in values:
+            chosen[name] = v
+            if not hit():  # 걸리면 아래 가지를 자른다
+                dfs(i + 1)
+            del chosen[name]
+
+    dfs(0)
+    return combos
+
+
+if __name__ == "__main__":
+    axes = [("언어", ["Java", "Python"]), ("OS", ["linux", "windows"]),
+            ("DB", ["pg15", "pg16"])]
+    banned = [{"언어": "Python", "OS": "windows"}, {"OS": "linux", "DB": "pg15"}]
+    print(build_matrix(axes, banned))
+    # [('Java', 'linux', 'pg16'), ('Java', 'windows', 'pg15'), ('Java', 'windows', 'pg16'), ('Python', 'linux', 'pg16')]
+    print(build_matrix([], []))  # []
+```
+
+## UNT-A48 컴포넌트 트리 깊이와 크기 (트리)
+<!--meta: doc=UNT-A48; doc_type=unit_code; tier=0; topic=COMMON; dept=FE; level=주니어; ct_band=중; algo=tree; disclosure=public; related=PUB-11|INC-MED-10-P; stages=2차-->
+### 설명서
+프론트엔드팀은 화면을 컴포넌트 트리로 관리하고, 렌더링 점검 도구가 트리 깊이와 컴포넌트마다 딸린 노드 수를 보여 준다. 트리는 부모 배열로 저장하며, parent[i]는 i번 컴포넌트의 부모 번호이고 최상위는 -1이다. 출력은 최대 깊이(최상위가 1)와 노드마다 자기를 포함한 서브트리 노드 수 목록이다.
+최상위부터 큐로 내려가며 깊이와 방문 순서를 기록하고, 방문 순서를 거꾸로 돌며 자식 크기를 부모에 더한다. 자동 생성된 목록 화면은 깊이가 10만까지 가서 재귀는 호출 한도를 넘으므로 반복으로 쓴다. 노드는 최대 20만이고 O(N)이다. 빈 배열은 (0, [])이다. 부모 번호가 범위 밖이거나 최상위에서 닿지 않는 노드가 있으면 순환으로 보고 ValueError를 낸다. 이 코드는 부모를 자식보다 먼저 합산해 크기가 빠지는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 시간 복잡도
+
+### 코드
+```python
+from collections import deque
+
+
+def tree_stats(parent):
+    """parent[i]=부모 번호(최상위 -1). (최대 깊이, 노드별 서브트리 크기)."""
+    n = len(parent)
+    if n == 0:
+        return 0, []
+    children = [[] for _ in range(n)]
+    roots = []
+    for i, p in enumerate(parent):
+        if p == -1:
+            roots.append(i)
+        elif 0 <= p < n:
+            children[p].append(i)
+        else:
+            raise ValueError(f"범위 밖 부모 번호: {p}")
+    depth = [0] * n
+    for r in roots:
+        depth[r] = 1
+    order, queue = [], deque(roots)
+    while queue:  # 재귀 없이 위에서 아래로
+        x = queue.popleft()
+        order.append(x)
+        for c in children[x]:
+            depth[c] = depth[x] + 1
+            queue.append(c)
+    if len(order) != n:
+        raise ValueError("최상위에서 닿지 않는 노드가 있음 (순환)")
+    size = [1] * n
+    for x in reversed(order):  # 자식을 먼저 합산한다
+        if parent[x] != -1:
+            size[parent[x]] += size[x]
+    return max(depth), size
+
+
+if __name__ == "__main__":
+    print(tree_stats([-1, 0, 0, 1, 1, 3]))  # (4, [6, 4, 1, 2, 1, 1])
+    chain = [-1] + list(range(99999))
+    print(tree_stats(chain)[0])  # 100000
+    print(tree_stats([]))  # (0, [])
+```
+
+## UNT-A49 알림 받을 공통 상위 서비스 (트리)
+<!--meta: doc=UNT-A49; doc_type=unit_code; tier=0; topic=COMMON; dept=BE; level=주니어|시니어; ct_band=중; algo=tree; disclosure=public; related=PUB-10|INC-MED-11-P; stages=2차-->
+### 설명서
+운영 경보는 서비스를 "전사 → 제품 → 서비스 → 하위 모듈" 계층 트리로 묶고, 두 서비스에서 동시에 알림이 오면 둘을 함께 포함하는 가장 가까운 상위 묶음의 당번을 부른다. 트리는 부모 배열(최상위는 -1)이고, 입력은 부모 배열과 서비스 번호 두 개다. 출력은 가장 가까운 공통 상위의 번호이며, 서로 다른 트리에 있으면 None이다.
+먼저 모든 노드의 깊이를 반복문으로 구하고, 깊은 쪽을 같은 깊이까지 올린 뒤 둘이 만날 때까지 함께 한 칸씩 올린다. 한쪽 조상을 모두 집합에 담는 방법도 맞지만 질의가 많으면 메모리가 커진다. 노드는 최대 5만, 깊이 계산은 O(N), 질의 하나는 O(깊이)다. 두 번호가 같으면 그 서비스 자신이다. 범위 밖 번호나 순환은 ValueError다. 이 코드는 깊이를 맞추지 않고 함께 올려 엇갈리는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 경계값 처리
+
+### 코드
+```python
+def common_parent(parent, a, b):
+    """두 서비스의 가장 가까운 공통 상위 번호. 다른 트리면 None."""
+    n = len(parent)
+    if not (0 <= a < n and 0 <= b < n):
+        raise ValueError("범위 밖 서비스 번호")
+    depth = [-1] * n
+    for s in range(n):  # 재귀 없이 깊이를 채운다
+        path, x = [], s
+        while x != -1 and depth[x] == -1:
+            if not -1 <= parent[x] < n or len(path) > n:
+                raise ValueError("잘못된 부모 번호 또는 순환")
+            path.append(x)
+            x = parent[x]
+        d = -1 if x == -1 else depth[x]
+        for y in reversed(path):
+            d += 1
+            depth[y] = d
+    while depth[a] > depth[b]:  # 깊이를 먼저 맞춘다
+        a = parent[a]
+    while depth[b] > depth[a]:
+        b = parent[b]
+    while a != b:
+        a, b = parent[a], parent[b]
+        if a == -1:
+            return None  # 서로 다른 트리
+    return a
+
+
+if __name__ == "__main__":
+    tree = [-1, 0, 0, 1, 1, 2, 4]
+    print(common_parent(tree, 3, 6))  # 1
+    print(common_parent(tree, 5, 6))  # 0
+    print(common_parent(tree, 4, 4))  # 4
+```
+
+## UNT-A50 소견 코드 계층 건수 합산 (트리)
+<!--meta: doc=UNT-A50; doc_type=unit_code; tier=0; topic=MED; dept=AI; level=신입|주니어; ct_band=중; algo=tree; disclosure=public; related=PRJ-MED-3|INC-MED-04-P|PUB-04; stages=2차-->
+### 설명서
+루미스캔 품질 보고서는 소견 코드를 "폐 → 폐.결절 → 폐.결절.큰"처럼 대분류에서 세부로 내려가는 계층으로 관리한다. 판독 건수는 대개 가장 세부 코드에 붙지만, 세부를 정하지 못한 판독은 중간 코드에 바로 붙는다. 입력은 코드별 상위 코드 사전(대분류는 None)과 코드별 건수다. 출력은 코드마다 자기 건수와 모든 하위 코드 건수를 합한 값이다.
+깊이를 반복문으로 구한 뒤 깊은 코드부터 자기 합계를 부모에 더한다. 코드 이름의 점을 잘라 부모를 추측하면 이름 규칙이 어긋난 코드에서 틀리므로 상위 사전만 믿는다. 코드는 최대 5천 개라 깊이 순 정렬을 넣어도 O(N log N)이다. 사전에 없는 코드의 건수나 순환하는 상위 관계는 ValueError다. 빈 입력은 빈 사전이다. 이 코드는 중간 코드에 직접 붙은 건수를 빠뜨리는 실수를 막는다.
+연결 약점 태그: 그래프 탐색, 구현 정확성
+
+### 코드
+```python
+def rollup(codes, counts):
+    """codes={코드: 상위 코드 또는 None}, counts={코드: 건수}. 하위 포함 합계."""
+    for c in counts:
+        if c not in codes:
+            raise ValueError(f"계층에 없는 코드: {c}")
+    depth = {}
+    for c in codes:
+        path, x = [], c
+        while x is not None and x not in depth:
+            if x not in codes or len(path) > len(codes):
+                raise ValueError("모르는 상위 코드 또는 순환")
+            path.append(x)
+            x = codes[x]
+        d = -1 if x is None else depth[x]
+        for y in reversed(path):
+            d += 1
+            depth[y] = d
+    total = {c: counts.get(c, 0) for c in codes}  # 중간 코드 자기 건수 포함
+    for c in sorted(codes, key=lambda k: -depth[k]):  # 깊은 코드부터
+        if codes[c] is not None:
+            total[codes[c]] += total[c]
+    return total
+
+
+if __name__ == "__main__":
+    codes = {"폐": None, "폐.결절": "폐", "폐.결절.작은": "폐.결절",
+             "폐.결절.큰": "폐.결절", "폐.기흉": "폐", "심장": None, "심장.비대": "심장"}
+    counts = {"폐.결절.작은": 3, "폐.결절.큰": 2, "폐.기흉": 4, "심장.비대": 1, "폐.결절": 1}
+    print(rollup(codes, counts))
+    # {'폐': 10, '폐.결절': 6, '폐.결절.작은': 3, '폐.결절.큰': 2, '폐.기흉': 4, '심장': 1, '심장.비대': 1}
+    print(rollup({}, {}))  # {}
+```
+
+## UNT-A51 검색 질의 정규화 (문자열)
+<!--meta: doc=UNT-A51; doc_type=unit_code; tier=0; topic=COMMON; dept=AI; level=신입|주니어; ct_band=하; algo=string; disclosure=public; related=PUB-09; stages=2차-->
+### 설명서
+사내 문서 검색 도우미는 문서를 검색하기 전에 질의를 정규화한다. 사용자는 "Ｒｅｄｉｓ 캐시 만료가 뭐야??"처럼 전각 문자, 겹친 공백, 대소문자, 물음표와 이모지를 섞어 입력한다. 입력은 질의 문자열과 불용어 집합이다. 출력은 소문자 토큰 목록이며, 한글·영문·숫자 밖 문자는 구분자로 본다.
+NFKC 정규화로 전각을 반각으로 바꾼 뒤 소문자로 낮추고, 정규식 한 번으로 허용 문자 밖을 공백으로 바꿔 나눈다. 기호를 하나씩 replace로 지우면 목록에 없는 기호가 토큰에 남는다. 질의는 최대 2천 자라 O(L)이다. 빈 문자열이나 기호뿐인 질의는 빈 목록이다. 문자열이 아니면 ValueError를 낸다. 불용어도 같은 방식으로 정규화한 뒤 비교한다. 이 코드는 정규화 전에 불용어를 비교해 "Redis"와 "redis"를 다르게 세는 실수를 막는다.
+연결 약점 태그: 입출력 처리, 구현 정확성
+
+### 코드
+```python
+import re
+import unicodedata
+
+_SEP = re.compile(r"[^0-9a-z가-힣]+")  # 허용 문자 밖은 모두 구분자
+
+
+def normalize_query(text, stopwords=()):
+    """질의를 NFKC·소문자로 정규화하고 불용어를 뺀 토큰 목록을 돌려준다."""
+    if not isinstance(text, str):
+        raise ValueError("질의는 문자열이어야 한다")
+
+    def norm(s):
+        return unicodedata.normalize("NFKC", s).lower()  # 전각 -> 반각
+
+    stop = {norm(w) for w in stopwords}  # 불용어도 같은 방식으로
+    tokens = _SEP.sub(" ", norm(text)).split()
+    return [t for t in tokens if t not in stop]
+
+
+if __name__ == "__main__":
+    q = "  Ｒｅｄｉｓ  캐시 만료가 뭐야??  "
+    print(normalize_query(q))            # ['redis', '캐시', '만료가', '뭐야']
+    print(normalize_query(q, {"뭐야"}))  # ['redis', '캐시', '만료가']
+    print(normalize_query("!!??"))       # []
+```
+
+## UNT-A52 예매 번호 검증 (문자열)
+<!--meta: doc=UNT-A52; doc_type=unit_code; tier=0; topic=TKT; dept=BE; level=신입; ct_band=하; algo=string; disclosure=public; related=PRJ-TKT-3|INC-TKT-06-P|PUB-03; stages=2차-->
+### 설명서
+줄서기 예매 번호는 "JD" 접두어와 숫자 10자리이고, 마지막 자리는 앞 9자리로 계산한 검증 숫자다. 앞 9자리에 1과 3을 번갈아 곱해 더한 값을 s라 하면 검증 숫자는 (10 - s mod 10) mod 10이다. 고객센터 화면은 고객이 불러 준 번호를 "JD-2611-0612-38"처럼 하이픈이나 공백이 섞인 채로 받는다. 출력은 "정상", "형식 오류", "검증 숫자 불일치" 중 하나다.
+하이픈과 공백을 지우고 대문자로 바꾼 뒤 정규식으로 형식을 먼저 확인하고, 통과한 번호만 가중 합을 계산한다. str.isdigit은 '²' 같은 문자도 숫자로 보므로 ASCII 숫자만 받는 정규식을 쓴다. 번호 하나는 상수 시간이고 하루 조회는 최대 30만 건이다. 빈 문자열이나 None은 형식 오류다. 이 코드는 검증 숫자가 0이어야 할 때 10을 기대하는 실수를 막는다.
+연결 약점 태그: 입출력 처리, 경계값 처리
+
+### 코드
+```python
+import re
+
+_FORMAT = re.compile(r"JD[0-9]{10}")  # ASCII 숫자만
+
+
+def check_booking(raw):
+    """예매 번호를 검사해 '정상', '형식 오류', '검증 숫자 불일치' 중 하나를 돌려준다."""
+    if not raw:
+        return "형식 오류"
+    s = re.sub(r"[-\s]", "", raw).upper()
+    if not _FORMAT.fullmatch(s):
+        return "형식 오류"
+    digits = [int(ch) for ch in s[2:]]
+    weighted = sum(d * (1 if i % 2 == 0 else 3) for i, d in enumerate(digits[:9]))
+    check = (10 - weighted % 10) % 10  # 나머지가 0이면 검증 숫자도 0
+    return "정상" if check == digits[9] else "검증 숫자 불일치"
+
+
+if __name__ == "__main__":
+    print(check_booking("JD-2611-0612-38"))  # 정상
+    print(check_booking("JD2611061239"))     # 검증 숫자 불일치
+    print(check_booking("JD12"))             # 형식 오류
+```
+
+## UNT-A53 정산 CSV 한 줄 파싱 (문자열)
+<!--meta: doc=UNT-A53; doc_type=unit_code; tier=0; topic=TKT; dept=DATA; level=신입|주니어; ct_band=중; algo=string; disclosure=public; related=PRJ-TKT-3|INC-TKT-13-P|INC-TKT-12-P|PUB-07; stages=2차-->
+### 설명서
+데이터팀은 줄서기 가맹점이 올린 정산 CSV를 한 줄씩 읽는다. 가맹점 이름에 "줄서기, 판교점"처럼 쉼표가 들어가면 따옴표로 감싸고, 따옴표 자체는 두 번 겹쳐 쓴다. 입력은 줄 하나이고 출력은 필드 목록이다. 닫히지 않은 따옴표나 닫는 따옴표 뒤에 쉼표가 아닌 글자가 오면 ValueError를 내고, 그 줄은 확인 목록으로 보낸다.
+쉼표로 split하면 따옴표 안 쉼표에서 필드가 갈라지므로, 따옴표 안인지 밖인지를 기억하며 한 글자씩 읽는 상태 기계를 쓴다. 표준 csv 모듈은 깨진 줄을 조용히 받아들이는 경우가 있어 이 단계에서는 엄격한 직접 파서를 둔다. 한 줄은 최대 1만 자이고 O(L)이다. 빈 줄은 빈 필드 하나다. 마지막 쉼표 뒤의 빈 필드도 남긴다. 이 코드는 겹친 따옴표를 필드 끝으로 오해하는 실수를 막는다.
+연결 약점 태그: 입출력 처리, 예외 입력 처리
+
+### 코드
+```python
+def parse_csv_line(line):
+    """CSV 한 줄을 필드 목록으로 나눈다. 깨진 따옴표는 ValueError."""
+    fields, buf, i, n = [], [], 0, len(line)
+    while True:
+        if i < n and line[i] == '"':  # 따옴표로 감싼 필드
+            i += 1
+            while True:
+                if i >= n:
+                    raise ValueError("닫히지 않은 따옴표")
+                if line[i] == '"':
+                    if i + 1 < n and line[i + 1] == '"':
+                        buf.append('"')  # 겹친 따옴표는 따옴표 한 개
+                        i += 2
+                        continue
+                    i += 1  # 닫는 따옴표
+                    break
+                buf.append(line[i])
+                i += 1
+            if i < n and line[i] != ",":
+                raise ValueError("닫는 따옴표 뒤에 쉼표가 아닌 글자")
+        else:
+            while i < n and line[i] != ",":
+                buf.append(line[i])
+                i += 1
+        fields.append("".join(buf))
+        buf = []
+        if i >= n:
+            return fields
+        i += 1  # 쉼표 건너뛰기
+
+
+if __name__ == "__main__":
+    print(parse_csv_line('2026-11-06,"줄서기, 판교점",77000'))  # ['2026-11-06', '줄서기, 판교점', '77000']
+    print(parse_csv_line('A,"그는 ""확인"" 했다",'))  # ['A', '그는 "확인" 했다', '']
+    try:
+        parse_csv_line('"닫히지 않음,1')
+    except ValueError:
+        print("ValueError")  # ValueError
+```
+
+## UNT-A54 층화 시간·대조 노이즈 표본 추출 (구현)
+<!--meta: doc=UNT-A54; doc_type=unit_code; tier=0; topic=VLA; dept=AI; level=시니어; ct_band=중; algo=impl; disclosure=public; related=PRJ-VLA-3; stages=2차-->
+### 설명서
+학습 한 스텝에서 관측 하나당 플로 매칭 표본 K개를 뽑는 상황이다. 입력은 표본 수 k, 노이즈 차원 dim, 시드이고 출력은 (시간, 노이즈) 쌍의 목록이다. 시간은 구간 [0, 1]을 k개 층으로 나눠 층마다 하나씩 뽑은 뒤 Beta(1.5, 1)의 분위수로 바꾼다. 인접한 두 층은 부호만 반대인 같은 노이즈를 쓴다.
+
+k가 0 이하이거나 홀수이면 짝을 만들 수 없으므로 오류를 낸다. 시간 복잡도는 O(k·dim)이다. 근거 자료에서는 층화가 같은 K에서 플로 분산 항을 절반으로 줄이고, 대조 쌍이 추가로 17%를 줄였다고 한다. 두 기법 모두 추가 비용이 없다고 한다.
+연결 약점 태그: 난수 표본 설계, 짝수 경계 조건 처리
+
+### 코드
+```python
+def stratified_antithetic_samples(k, dim, seed=0):
+    """층화 시간과 대조 노이즈 표본 k개를 만든다.
+
+    k는 양의 짝수여야 한다. 반환값은 (t, noise) 튜플 리스트이며,
+    인접한 두 층은 부호가 반대인 같은 노이즈를 공유한다.
+    """
+    import random
+
+    if k <= 0 or k % 2:
+        raise ValueError("k는 양의 짝수여야 합니다")
+    rng = random.Random(seed)
+    samples = []
+    for pair in range(k // 2):
+        eps = [rng.gauss(0.0, 1.0) for _ in range(dim)]
+        for offset, sign in ((0, 1.0), (1, -1.0)):
+            u = (2 * pair + offset + rng.random()) / k
+            t = u ** (1.0 / 1.5)
+            samples.append((t, [sign * x for x in eps]))
+    return samples
+```
+
+## UNT-A55 플로 표본 수 선택 (완전탐색)
+<!--meta: doc=UNT-A55; doc_type=unit_code; tier=0; topic=VLA; dept=AI|DATA; level=시니어; ct_band=중; algo=brute; disclosure=public; related=PRJ-VLA-3; stages=2차-->
+### 설명서
+절제 실험 없이 관측당 액션 전문가 표본 수 K를 정하는 상황이다. 스텝 시간은 B(cp + ck·K)에 비례하고 그래디언트 분산은 Voa + Vf/K로 나타낸다. 배치 B는 곱셈에서 소거되므로 비용 지표는 (cp + ck·K)(Voa + Vf/K)가 된다. 입력은 측정한 cp, ck, 단일 표본 플로 분산 Vf, 관측·증강 분산의 합 Voa, 탐색 상한 k_max이다. 출력은 지표가 가장 작은 K와 그 값이다.
+
+모든 값이 양수여야 하며, 아니면 오류를 낸다. 지표가 같으면 더 작은 K를 고른다. K를 1부터 상한까지 모두 계산하므로 시간 복잡도는 O(k_max)이다. 이 함수는 측정값이 맞다는 전제에서만 의미가 있으며, 층화나 대조 기법을 쓴 뒤의 분산은 다시 측정해 넣어야 한다.
+연결 약점 태그: 비용 모델 해석, 입력 검증
+
+### 코드
+```python
+def choose_flow_samples(cp, ck, v_flow, v_other, k_max=64):
+    """노이즈 x 연산량 지표 (cp + ck*K) * (v_other + v_flow/K)가 최소인 K를 찾는다.
+
+    cp, ck: 관측당 고정 비용과 전문가 패스 한 번의 비용.
+    v_flow: 단일 표본 플로 분산, v_other: 관측과 증강 분산의 합.
+    반환값은 (K, 지표) 튜플이다.
+    """
+    if min(cp, ck, v_flow, v_other) <= 0 or k_max < 1:
+        raise ValueError("모든 입력은 양수여야 합니다")
+    best_k, best_cost = 1, None
+    for k in range(1, k_max + 1):
+        cost = (cp + ck * k) * (v_other + v_flow / k)
+        if best_cost is None or cost < best_cost:
+            best_k, best_cost = k, cost
+    return best_k, best_cost
+```

@@ -1,0 +1,4 @@
+pymupdf==2.1
+chromadb==1.5.9
+anthropic==2.8.0
+numpy==2.5.3

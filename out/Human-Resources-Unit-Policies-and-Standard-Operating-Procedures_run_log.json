@@ -1,0 +1,30 @@
+{
+  "pdf": "Human-Resources-Unit-Policies-and-Standard-Operating-Procedures.pdf",
+  "dry_run": false,
+  "apply": true,
+  "source": {
+    "chars": 4406,
+    "chunks": 9
+  },
+  "classify": {
+    "hr_chunk_ratio": 0.889,
+    "hr": {
+      "is_hr": false,
+      "summary": "",
+      "reason": "이 문서는 인사 부서의 정책과 표준 운영 절차(채용·선발, 인사 기록 관리, 성과 평가, 복지 및 교육)를 다루는 행정 문서이다. 지원자의 역량·인성을 판단하는 기준이나 회사가 중시하는 일하는 방식의 가치, 즉 인재상 또는 인재상 행동 지표에 해당하는 내용은 없다. 채용 시 '자격과 경력'을 기준으로 후보자를 선별한다는 언급은 있으나 인재상은 아니며, 능력 중심의 비차별 원칙도 법적 준수와 평등 기회에 관한 일반 정책이다. 따라서 기술 LLM이 처리할 문서로 분류한다."
+    },
+    "tech": null,
+    "label": "미분류",
+    "has_hr_content": false
+  },
+  "vectordb": {
+    "added": 5,
+    "overwritten": 0,
+    "deleted": 0,
+    "total": 88
+  },
+  "translate": {
+    "chars": 2207,
+    "chunks": 5
+  }
+}
